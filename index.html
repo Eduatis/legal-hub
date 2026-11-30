@@ -1446,12 +1446,13 @@ function mantenerSesion(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261130-2';
+var HUB_BUILD='20261130-3';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
     var r=await fetch(location.pathname+'?nv='+Date.now(),{cache:'no-store'});if(!r.ok)return;
-    var m=/var HUB_BUILD='20261130-2']+)'/.exec(await r.text());
+    // (el patrón no repite el texto de la línea de versión, para que al cambiar la versión no se modifique esta línea)
+    var m=/HUB_BUILD\s*=\s*'([^']+)'/.exec(await r.text());
     if(m&&m[1]!==HUB_BUILD){VERSION_NUEVA=true;recargarSiSePuede();}
   }catch(e){}
 }
