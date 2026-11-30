@@ -1370,7 +1370,8 @@ var CHART_COLORS = ['#1B4FD8','#15803D','#D97706','#DC2626','#7C3AED','#0369A1']
 // ─── HELPERS ────────────────────────────────────────────────────────────────
 // Las fechas sin hora (AAAA-MM-DD) se interpretan al mediodía local: si no, en Argentina se mostraban un día antes
 function fmtDate(d){if(!d)return'-';if(/^\d{4}-\d{2}-\d{2}$/.test(d))d=d+'T12:00:00';return new Date(d).toLocaleDateString('es-AR',{day:'2-digit',month:'short',year:'numeric'});}
-function daysTo(d){if(!d)return null;return Math.round((new Date(d)-TODAY)/86400000);}
+// Las fechas "AAAA-MM-DD" se leen como día local (no UTC) para que el conteo de días no dependa de la hora ni del huso
+function daysTo(d){if(!d)return null;var s=String(d);var x=/^\d{4}-\d{2}-\d{2}$/.test(s)?new Date(s+'T00:00:00'):new Date(s);if(isNaN(x))return null;x.setHours(0,0,0,0);return Math.round((x-TODAY)/86400000);}
 function todayStr(){return TODAY.toISOString().split('T')[0];}
 function showToast(msg,err,ms){var t=document.getElementById('toast');t.textContent=msg;t.style.background=err?'var(--rd)':'var(--tx)';t.classList.add('show');clearTimeout(showToast._t);showToast._t=setTimeout(function(){t.classList.remove('show');},ms||3000);}
 function showLoading(msg){document.getElementById('loading-txt').textContent=msg||'Cargando...';document.getElementById('loading-screen').style.display='flex';}
@@ -1435,7 +1436,17 @@ async function reconectarSesion(){
 function mantenerSesion(){
   var renovar=function(){if(msalInstance.getAllAccounts().length)getToken().catch(function(){});};
   setInterval(renovar,20*60*1000);
-  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')renovar();});
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){renovar();refrescarHoy();}});
+  // El Hub suele quedar abierto días: "hoy" se recalcula solo (al volver a la pestaña y cada 5 minutos)
+  setInterval(refrescarHoy,5*60*1000);
+}
+// Si cambió el día desde que se abrió el Hub, se actualiza la fecha de referencia y se vuelven a leer los datos
+// (sin esto, un ticket vencido seguía figurando "para hoy" en una pestaña abierta desde ayer)
+function refrescarHoy(){
+  var n=new Date();n.setHours(0,0,0,0);
+  if(n.getTime()===TODAY.getTime())return;
+  TODAY=n;
+  try{if(typeof syncAll==='function')syncAll();else renderAll();}catch(e){console.warn('refrescarHoy',e);}
 }
 function createToDoTask(titulo, deadline, notas){
   // Use To Do deep link — no API permissions needed
@@ -2880,7 +2891,7 @@ function imprimirReunion(){
 
 // ─── PUNTEO SEMANAL DE TICKETS (con Camila, uno por uno) ───────────────────
 const LIST_PUNTEO='Punteo_Tickets';
-var PUN={rows:null,ok:true,sem:null,lista:[],i:0};
+var PUN={rows:null,ok:true,sem:null,lista:[],i:0,filtro:'',todos:[]};
 var PUN_UI={'Avanzó':{icon:'✅',col:'var(--gr-tx)',bg:'var(--gr-bg)'},'Sin avance':{icon:'⏸',col:'var(--am-tx)',bg:'var(--am-bg)'},'Cerrado':{icon:'🔒',col:'var(--tx2)',bg:'var(--surf2)'}};
 function semanaActualPunteo(){return claveSemana(lunesDe(new Date()));}
 async function cargarPunteo(forzar){
@@ -2895,12 +2906,28 @@ function rachaSinAvance(tid,sem){
   var rs=(PUN.rows||[]).filter(function(r){return r.tid===String(tid)&&r.sem<=sem;}).sort(function(a,b){return a.sem<b.sem?1:-1;});
   var n=0;for(var i=0;i<rs.length;i++){if(rs[i].res==='Sin avance')n++;else break;}return n;
 }
+// Grupos de urgencia para repasar primero lo que quema: 1 vencidos/atrasados · 2 vencen hoy-mañana o críticos · 3 esta semana o prioridad Alta · 4 resto · 5 cerrados
+var PUN_GRUPOS={1:{icon:'🔴',lbl:'Vencidos o atrasados',col:'var(--rd-tx)'},2:{icon:'🟠',lbl:'Vencen hoy o mañana · críticos',col:'#C2410C'},3:{icon:'🟡',lbl:'Esta semana · prioridad Alta',col:'var(--am-tx)'},4:{icon:'🟢',lbl:'Resto',col:'var(--gr-tx)'},5:{icon:'🔒',lbl:'Cerrados',col:'var(--tx3)'}};
+function grupoPunteo(t){
+  if(t.estado==='Resuelto')return 5;
+  var dv=t.venc?daysTo(t.venc):null, sinResp=!t.respTs, d=(!t.venc&&!t.esperaDesde&&sinResp)?daysTo(t.deadline):null;
+  if((dv!==null&&dv<0)||(d!==null&&d<0))return 1;
+  if(t.urgenciaRaw==='Crítica'||(dv!==null&&dv<=1)||(d!==null&&d<=1))return 2;
+  if((dv!==null&&dv<=7)||(d!==null&&d<=7)||t.urgenciaRaw==='Alta')return 3;
+  return 4;
+}
 function listaPunteo(sem){
   var esActual=sem===semanaActualPunteo();
   var base=ticketsVisibles().filter(function(t){return esActual?(t.estado!=='Resuelto'||punteoDe(t.id,sem)):!!punteoDe(t.id,sem);});
   ordenarTickets(base,'deadline');
-  // Proyectos primero; dentro de cada grupo, por deadline
-  return base.filter(function(t){return t.esProyecto;}).concat(base.filter(function(t){return !t.esProyecto;}));
+  // Primero lo más urgente; dentro de cada grupo, proyectos primero y después por fecha
+  var orden=base.map(function(t,i){return {t:t,g:grupoPunteo(t),i:i};});
+  orden.sort(function(a,b){return a.g-b.g||((b.t.esProyecto?1:0)-(a.t.esProyecto?1:0))||a.i-b.i;});
+  var lista=orden.map(function(x){return x.t;});
+  PUN.todos=lista;
+  if(PUN.filtro==='pend')return lista.filter(function(t){return !punteoDe(t.id,sem);});
+  if(PUN.filtro)return lista.filter(function(t){return String(grupoPunteo(t))===PUN.filtro;});
+  return lista;
 }
 async function renderPunteo(){
   var el=document.getElementById('punteo');if(!el)return;
@@ -2921,18 +2948,38 @@ async function renderPunteo(){
     +(esActual&&lista.length?'<button class="btnp" onclick="abrirPunteo()">'+(hechos?'▶ Seguir punteo':'▶ Empezar punteo')+'</button>':'')+'</div></div>'
     +'<div style="height:8px;background:var(--surf2);border-radius:6px;margin:14px 0 8px;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:var(--gr-tx)"></div></div>'
     +'<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px"><span><b>'+hechos+'/'+lista.length+'</b> punteados</span><span style="color:var(--gr-tx)">✅ '+cuenta['Avanzó']+' avanzaron</span><span style="color:var(--am-tx)">⏸ '+cuenta['Sin avance']+' sin avance</span><span>🔒 '+cuenta['Cerrado']+' cerrados</span>'+(pend?'<span style="color:var(--tx3)">⏳ '+pend+' pendientes</span>':'')+(rojos?'<span style="color:var(--rd-tx);font-weight:600">🔴 '+rojos+' con 2+ semanas sin avance</span>':'')+'</div>'
-    +(PUN.ok?'':'<div style="font-size:12px;color:var(--rd-tx);margin-top:8px">No se pudo leer la lista Punteo_Tickets de SharePoint.</div>')+'</div>';
-  if(!lista.length){el.innerHTML=h+'<div class="card"><div class="empty">'+(esActual?'No hay tickets abiertos para puntear 🎉':'Esa semana no tiene punteo guardado.')+'</div></div>';return;}
+    +(PUN.ok?'':'<div style="font-size:12px;color:var(--rd-tx);margin-top:8px">No se pudo leer la lista Punteo_Tickets de SharePoint.</div>')
+    +filtrosPunteoHTML(sem)+'</div>';
+  if(!lista.length){el.innerHTML=h+'<div class="card"><div class="empty">'+(PUN.filtro?'No hay tickets en este grupo. Tocá otro filtro arriba.':esActual?'No hay tickets abiertos para puntear 🎉':'Esa semana no tiene punteo guardado.')+'</div></div>';return;}
+  var gAnt=null;
   h+='<div class="card" style="padding:0;overflow:hidden"><div class="dwrap"><table class="dtable"><thead><tr><th>Ticket</th><th>Resp.</th><th>Semana anterior</th><th>Esta semana</th></tr></thead><tbody>'
     +lista.map(function(t,i){
       var r=punteoDe(t.id,sem), p=punteoAnterior(t.id,sem), racha=rachaSinAvance(t.id,sem);
+      var g=grupoPunteo(t), sep='';
+      if(g!==gAnt){gAnt=g;var G=PUN_GRUPOS[g];sep='<tr><td colspan="4" style="background:var(--surf2);font-size:12px;font-weight:700;color:'+G.col+';padding:6px 10px">'+G.icon+' '+G.lbl+'</td></tr>';}
+      return sep+filaPunteoHTML(t,i,r,p,racha,esActual);
+    }).join('')+'</tbody></table></div></div>';
+  el.innerHTML=h;
+}
+// Filtros del punteo: por grupo de urgencia o solo lo pendiente; "Empezar punteo" recorre lo que está filtrado
+function filtrosPunteoHTML(sem){
+  var todos=PUN.todos||[], f=PUN.filtro||'';
+  var chip=function(v,lbl,n,np,col){return '<span class="tk-cont'+(f===v?' on':'')+'" style="min-width:0;padding:6px 10px;cursor:pointer'+(n?'':';opacity:.5')+'" onclick="PUN.filtro=\''+v+'\';renderPunteo()"><b'+(col&&n?' style="color:'+col+'"':'')+'>'+lbl+' ('+n+')</b>'+(np!=null&&np<n?' <span style="color:var(--tx3);font-size:11px">· '+np+' sin puntear</span>':'')+'</span>';};
+  var cuenta=function(g){var l=todos.filter(function(t){return grupoPunteo(t)===g;});return [l.length,l.filter(function(t){return !punteoDe(t.id,sem);}).length];};
+  var h='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:12px;align-items:center"><span style="color:var(--tx2);font-weight:600">Ver:</span>'+chip('','Todos, por urgencia',todos.length,null);
+  [1,2,3,4].forEach(function(g){var c=cuenta(g),G=PUN_GRUPOS[g];h+=chip(String(g),G.icon+' '+G.lbl,c[0],c[1],G.col);});
+  var pend=todos.filter(function(t){return !punteoDe(t.id,sem);}).length;
+  h+=chip('pend','⏳ Solo sin puntear',pend,null);
+  return h+'</div>';
+}
+function filaPunteoHTML(t,i,r,p,racha,esActual){
+  {
       var celda=function(x){if(!x)return '<span style="color:var(--tx3)">—</span>';var u=PUN_UI[x.res]||{icon:'',col:'var(--tx2)'};return '<span style="color:'+u.col+';font-weight:600">'+u.icon+' '+escHtml(x.res)+'</span>'+(x.nota?'<div style="font-size:11px;color:var(--tx2);white-space:pre-wrap">'+escHtml(x.nota.length>120?x.nota.substring(0,120)+'…':x.nota)+'</div>':'');};
       return '<tr'+(esActual?' style="cursor:pointer" onclick="abrirPunteo('+i+')"':'')+(racha>=2?' title="'+racha+' semanas seguidas sin avance"':'')+'>'
         +'<td style="max-width:340px">'+(racha>=2?'<span style="color:var(--rd-tx);font-weight:700">🔴 </span>':'')+(t.esProyecto?'<span class="badge" style="background:var(--bl-bg);color:var(--bl)">🧩 Complejo</span> ':'')+'<span class="mono" style="font-size:10px">'+t.num+'</span> '+t.asunto
           +(p?'':'<span class="badge" style="background:var(--bl-bg);color:var(--bl);margin-left:4px">nuevo</span>')+(t.estado==='Resuelto'?' <span class="badge">cerrado</span>':'')+'</td>'
         +'<td>'+escHtml(rpNombre(t.resp))+'</td><td style="max-width:220px">'+celda(p)+'</td><td style="max-width:220px">'+(r?celda(r):(esActual?'<span style="color:var(--tx3)">⏳ pendiente</span>':'—'))+'</td></tr>';
-    }).join('')+'</tbody></table></div></div>';
-  el.innerHTML=h;
+  }
 }
 // Vista "uno por uno"
 function abrirPunteo(i){
@@ -2957,7 +3004,7 @@ function pintarPunteo(){
   var sem=semaforoTicket(t), et=ETAPA_UI[etapaTicket(t)];
   var ultResp=String(t.respuestaRaw||'').split(/\n\n/).filter(Boolean).pop()||'';
   var hechos=lista.filter(function(x){return punteoDe(x.id,PUN.sem);}).length;
-  c.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><div style="font-size:12px;color:var(--tx3)">Ticket '+(PUN.i+1)+' de '+lista.length+' · '+hechos+' punteados</div><button class="btns" style="padding:3px 10px" onclick="cerrarPunteo()">✕</button></div>'
+  c.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><div style="font-size:12px;color:var(--tx3)"><span style="font-weight:700;color:'+PUN_GRUPOS[grupoPunteo(t)].col+'">'+PUN_GRUPOS[grupoPunteo(t)].icon+' '+PUN_GRUPOS[grupoPunteo(t)].lbl+'</span> · Ticket '+(PUN.i+1)+' de '+lista.length+(PUN.filtro?' (filtrado)':'')+' · '+hechos+' punteados</div><button class="btns" style="padding:3px 10px" onclick="cerrarPunteo()">✕</button></div>'
     +'<div style="height:5px;background:var(--surf2);border-radius:4px;margin-bottom:14px;overflow:hidden"><div style="height:100%;width:'+Math.round(hechos*100/lista.length)+'%;background:var(--gr-tx)"></div></div>'
     +'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px">'+(t.esProyecto?'<span class="badge" style="background:var(--bl-bg);color:var(--bl)">🧩 Complejo</span>':'')+'<span class="mono" style="font-size:11px">'+t.num+'</span>'+prioBadge(t)+'<span class="badge" style="background:'+et.bg+';color:'+et.tx+'">'+et.icon+' '+et.lbl+'</span><span style="font-size:12px;font-weight:600;color:'+sem.col+'">'+sem.icon+' '+sem.lbl+'</span></div>'
     +'<div style="font-size:20px;font-weight:700;line-height:1.3">'+t.asunto+'</div>'
