@@ -1439,6 +1439,32 @@ function mantenerSesion(){
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){renovar();refrescarHoy();}});
   // El Hub suele quedar abierto días: "hoy" se recalcula solo (al volver a la pestaña y cada 5 minutos)
   setInterval(refrescarHoy,5*60*1000);
+  // Versión nueva publicada: se actualiza sola (cada 10 minutos y al volver a la pestaña)
+  setInterval(buscarVersionNueva,10*60*1000);
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')buscarVersionNueva();});
+}
+// ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
+// HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
+// (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
+var HUB_BUILD='20261130-1';
+var VERSION_NUEVA=false;
+async function buscarVersionNueva(){
+  try{
+    var r=await fetch(location.pathname+'?nv='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+    var m=/var HUB_BUILD='([^']+)'/.exec(await r.text());
+    if(m&&m[1]!==HUB_BUILD){VERSION_NUEVA=true;recargarSiSePuede();}
+  }catch(e){}
+}
+function hayAlgoAbierto(){
+  if(document.querySelector('.formov.open'))return true;
+  var ids=['punteo-ov','espera-ov','cierre-ov','repaso'];
+  return ids.some(function(id){var e=document.getElementById(id);return e&&e.style.display&&e.style.display!=='none';});
+}
+function recargarSiSePuede(){
+  if(!VERSION_NUEVA)return;
+  if(hayAlgoAbierto()){setTimeout(recargarSiSePuede,60*1000);return;}
+  try{if(typeof PANT!=='undefined'&&PANT.on)sessionStorage.setItem('hubPantalla','1');}catch(e){}
+  location.reload();
 }
 // Si cambió el día desde que se abrió el Hub, se actualiza la fecha de referencia y se vuelven a leer los datos
 // (sin esto, un ticket vencido seguía figurando "para hoy" en una pestaña abierta desde ayer)
@@ -1608,6 +1634,7 @@ async function initApp(account){
   if(currentUser.perfil!=='Solicitante'&&!currentUser.mlaOnly)document.getElementById('nav-calendario').style.display='flex';
   await syncAll();hideLoading();document.getElementById('app').style.display='block';
   try{abrirTicketDeURL();}catch(e){console.warn(e);}
+  try{if(sessionStorage.getItem('hubPantalla')==='1'){sessionStorage.removeItem('hubPantalla');if(currentUser.perfil!=='Solicitante'&&!currentUser.mlaOnly)setTimeout(abrirPantalla,800);}}catch(e){}
   try{if(sessionStorage.getItem('hubVac')==='1'){sessionStorage.removeItem('hubVac');if(puedeGestionarVac())abrirVacaciones();}}catch(e){}
   if(currentUser.perfil==='Admin'){document.getElementById('setup-btn-wrap').style.display='flex';}actualizarBotonVerComo();
   // Repaso del día por voz: para quien tiene dashboard
