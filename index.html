@@ -150,6 +150,8 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
 /* Analytics */
 
 .dash-item{cursor:pointer;transition:background .1s}
+.solo-admin{display:none!important}
+body.es-admin .solo-admin{display:block!important}
 .timeline{padding:8px 0}
 .tl-item{display:flex;gap:0;align-items:flex-start}
 .tl-spine{display:flex;flex-direction:column;align-items:center;width:32px;min-width:32px;padding-top:16px}
@@ -635,7 +637,7 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
       <div class="field" style="margin:0"><label>Prioridad</label><select id="ft-prio"><option>Alta</option><option>Media</option><option>Baja</option></select></div>
     </div>
     <div class="field" style="margin-top:4px"><label>Estado</label><select id="ft-estado"><option>No iniciado</option><option>En curso</option></select></div>
-    <div class="sectit">Reunión de management</div>
+    <div class="solo-admin"><div class="sectit">Reunión de management</div>
     <div class="field" style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
       <input type="checkbox" id="ft-pm" onchange="document.getElementById('pm-fields').style.display=this.checked?'block':'none'" style="width:auto;cursor:pointer">
       <label for="ft-pm" style="margin:0;cursor:pointer;font-size:13px;color:var(--tx)">📊 Para la reunión de management (aparece en “Modo reunión”)</label>
@@ -644,7 +646,7 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
       <div class="field"><label>Novedad de la semana</label><textarea id="ft-nov" style="min-height:56px" placeholder="Qué cambió desde la última reunión (1-2 líneas)"></textarea></div>
       <div class="field"><label>Próximo paso</label><textarea id="ft-prox" style="min-height:56px" placeholder="Qué sigue (el responsable y la fecha salen del tema)"></textarea></div>
       <div class="field"><label>Decisión que necesitamos de management <span style="color:var(--tx3);font-weight:400">(opcional)</span></label><textarea id="ft-dec" style="min-height:56px" placeholder="Ej: aprobar ir a juicio / validar el tope de negociación"></textarea></div>
-    </div>
+    </div></div>
     <div class="sectit">Bloqueo</div>
     <div class="field" style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
       <input type="checkbox" id="ft-bloq" onchange="toggleBloq()" style="width:auto;cursor:pointer">
@@ -1205,7 +1207,7 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
           <div style="display:flex;gap:6px;margin-top:4px"><button type="button" class="btns" style="font-size:11px;padding:4px 10px" onclick="agregarHito()">+ Agregar hito</button><button type="button" class="btns" style="font-size:11px;padding:4px 10px" onclick="cargarHitosModelo()">Usar hitos modelo</button></div>
         </div>
       </div>
-      <div class="field" style="border:1px solid var(--brd);border-radius:var(--rs);padding:10px 12px">
+      <div class="field solo-admin" style="border:1px solid var(--brd);border-radius:var(--rs);padding:10px 12px">
         <label style="display:flex;gap:8px;align-items:center;cursor:pointer;margin:0;font-size:13px;font-weight:600;color:var(--am-tx)"><input type="checkbox" id="tk-pm" onchange="document.getElementById('tk-pm-fields').style.display=this.checked?'block':'none'" style="width:auto"> 📊 Para la reunión de management <span style="font-weight:400;color:var(--tx3)">(vale para la reunión del próximo lunes; después se desmarca sola, aunque el ticket esté resuelto)</span></label>
         <div id="tk-pm-fields" style="display:none;margin-top:10px">
           <div class="field"><label>Novedad de la semana</label><textarea id="tk-nov" style="min-height:52px" placeholder="Qué cambió desde la última reunión (1-2 líneas)"></textarea></div>
@@ -1448,7 +1450,7 @@ function mantenerSesion(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261130-7';
+var HUB_BUILD='20261130-8';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -1590,6 +1592,7 @@ async function initApp(account){
   // Si está cargado en Usuarios_Hub sin perfil, igual se toman su nombre y sector
   var fila=USERS_LIST.filter(function(u){return u.email===email;})[0]||{};
   currentUser=USERS_MAP[email]||{name:fila.name||account.name||email,ini:'',role:'',bg:'#F0EFE9',tc:'#6B6A64',scope:['AR','UY','PY'],perfil:'Solicitante',sector:fila.sector||'',grupos:fila.grupos||[]};
+  document.body.classList.toggle('es-admin',currentUser.perfil==='Admin');
   currentUser.email=email;
   if(currentUser.perfil==='Solicitante'){
     if(!currentUser.ini)currentUser.ini=String(currentUser.name).split(/\s+/).map(function(p){return p.charAt(0);}).join('').substring(0,2).toUpperCase()||email.substring(0,2).toUpperCase();
@@ -1942,7 +1945,7 @@ function armarRepaso(modo){
 
   if(esAdmin||esLegal){
     if(crit.length)pasos.push({t:'🚨 Tickets críticos',txt:'Atención: '+(crit.length===1?'hay un ticket crítico que se tiene que resolver hoy. ':'hay '+crit.length+' tickets críticos que se tienen que resolver hoy. ')+rpLista(crit,5,function(t){return rpNum(t)+', '+t.asuntoRaw+', de '+String(t.remitente).replace(/&[a-z#0-9]+;/g,'')+(esAdmin?', asignado a '+rpNombre(t.resp):'');}),
-      det:crit.map(function(t){return rpNum(t)+': '+(t.respuestaRaw?'ya tiene respuesta de Legal.':'todavía sin respuesta.');}).join(' ')});
+      det:crit.map(function(t){return rpNum(t)+': '+(tieneResp(t)?'ya tiene respuesta de Legal.':'todavía sin respuesta.');}).join(' ')});
     var urg=venc.concat(hoyM);
     if(urg.length)pasos.push({t:'Tickets vencidos o que vencen ya',txt:(venc.length?venc.length+(venc.length===1?' ticket está vencido':' tickets están vencidos'):'')+(venc.length&&hoyM.length?' y ':'')+(hoyM.length?hoyM.length+' vencen hoy o mañana':'')+'. '+rpLista(urg,5,function(t){return rpNum(t)+', '+t.asuntoRaw+', '+rpVence(daysTo(t.deadline))+(esAdmin?', lo tiene '+rpNombre(t.resp):'');}),
       det:urg.map(function(t){return rpNum(t)+', pedido por '+String(t.remitente).replace(/&[a-z#0-9]+;/g,'')+'. Prioridad '+(t.urgencia||'sin indicar')+'.';}).join(' ')});
@@ -2588,6 +2591,7 @@ function aplicarMenuUsuario(u,snap){
   var dash=u.perfil!=='Solicitante'&&!u.mlaOnly;set('btn-repaso',dash?'inline-block':'none');set('btn-pantalla',dash?'inline-block':'none');
 }
 function pintarUsuarioSidebar(u){
+  document.body.classList.toggle('es-admin',!!u&&u.perfil==='Admin');
   try{applyUserTheme(u);}catch(e){}
   var av=document.getElementById('sb-av');
   av.textContent=u.ini;av.style.cssText='width:28px;height:28px;font-size:10px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:'+u.bg+';color:'+u.tc;
@@ -2627,7 +2631,7 @@ function estadoAmigable(t){
   var quien=String(((legalUser(t.resp)||{}).name)||'Legal').split(' ')[0];
   if(t.estado==='Resuelto')return {icon:'✅',lbl:'Resuelto'+(t.cierreTs?' el '+fechaCorta(t.cierreTs):''),col:'var(--gr-tx)',bg:'var(--gr-bg)'};
   if(t.esperaDesde)return {icon:'⏸',lbl:'Legal espera información de '+(t.esperaDe||'otra área'),col:'var(--am-tx)',bg:'var(--am-bg)'};
-  if(t.respTs||t.respuestaRaw)return {icon:'💬',lbl:quien+' te respondió',col:'var(--bl)',bg:'var(--bl-bg)'};
+  if(tieneResp(t))return {icon:'💬',lbl:quien+' te respondió',col:'var(--bl)',bg:'var(--bl-bg)'};
   if(t.reabiertoTs)return {icon:'🔄',lbl:'Reabierto — '+quien+' lo retoma',col:'var(--am-tx)',bg:'var(--am-bg)'};
   if(t.tomadoTs)return {icon:'🔵',lbl:quien+' lo está trabajando',col:'var(--bl)',bg:'var(--bl-bg)'};
   return {icon:'📥',lbl:'Recibido — '+quien+' lo va a tomar',col:'var(--tx2)',bg:'var(--surf2)'};
@@ -2659,7 +2663,7 @@ function renderSolicHead(base,esSol){
   if(!esSol){el.style.display='none';actualizarBadgeNovedades(0);return;}
   var abiertos=base.filter(function(t){return t.estado!=='Resuelto';});
   var espera=abiertos.filter(function(t){return t.esperaDesde;}).length;
-  var resp=abiertos.filter(function(t){return (t.respTs||t.respuestaRaw)&&!t.esperaDesde;}).length;
+  var resp=abiertos.filter(function(t){return tieneResp(t)&&!t.esperaDesde;}).length;
   var fe=TK_SOL_EST;
   var hora=new Date().getHours(), saludo=hora<12?'Buenos días':hora<19?'Buenas tardes':'Buenas noches';
   var nB=function(k){return base.filter(function(t){return bucketSol(t)===k;}).length;};
@@ -2688,7 +2692,7 @@ var TK_SOL_PAIS='', TK_SOL_EST='abiertos';
 function bucketSol(t){
   if(t.estado==='Resuelto')return 'Resuelto';
   if(t.esperaDesde)return 'info';
-  if(t.respTs||t.respuestaRaw)return 'resp';
+  if(tieneResp(t))return 'resp';
   return 'legal';
 }
 var PAIS_UI={AR:'🇦🇷 Argentina',UY:'🇺🇾 Uruguay',PY:'🇵🇾 Paraguay',Regional:'🌎 Regional',sin:'📍 Sin país'};
@@ -2696,7 +2700,7 @@ var PAIS_UI={AR:'🇦🇷 Argentina',UY:'🇺🇾 Uruguay',PY:'🇵🇾 Paraguay
 function claveVisto(){return 'tkVisto:'+String((personaTk()||{}).email||'').toLowerCase();}
 function leerVistos(){try{return JSON.parse(localStorage.getItem(claveVisto())||'null');}catch(e){return null;}}
 function marcaNovedad(t){return [t.respTs||'',String(t.respuestaRaw||'').length,t.cierreTs||'',t.esperaDesde||''].join('|');}
-function tieneNovedad(t){return !!(t.respTs||t.respuestaRaw||t.cierreTs||t.esperaDesde);}
+function tieneNovedad(t){return !!(tieneResp(t)||t.cierreTs||t.esperaDesde);}
 function noVisto(t,vistos){
   if(!tieneNovedad(t))return false;
   if(!vistos){var ts=t.respTs||t.cierreTs||t.esperaDesde||'';return !!ts&&(Date.now()-new Date(ts))<14*864e5;}
@@ -4018,7 +4022,20 @@ function ordenarTickets(list,modo){
   });
 }
 function fmtDateTime(ts){if(!ts)return '';var d=new Date(ts);return d.toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});}
+// ¿Legal ya respondió? La fecha de respuesta manda. Para tickets viejos sin fecha, cuenta solo si el historial tiene
+// algo escrito por una persona (no los registros automáticos: mail recibido, asistente, espera, delegación, cierre…)
+function tieneResp(t){
+  if(t.respTs)return true;
+  var h=String(t.respuestaRaw||'');if(!h)return false;
+  return h.split(/\n\n+/).some(function(b){b=b.trim();return b&&!/· auto\]|📧|🤖|⏸|▶|🏖️|↩️|✅ Cierre|🗓|🔁|📣/.test(b);});
+}
 function ticketTimeline(t,compacto){
+  // Los tickets simples no llevan timeline de etapas: solo cuándo se creó (y cuándo se cerró). El timeline completo es para los complejos.
+  if(!t.esProyecto){
+    var cerr=t.estado==='Resuelto';
+    var txt='● Creado'+(t.creadoTs?' '+fmtDateTime(t.creadoTs):'')+(cerr?' &nbsp;→&nbsp; ● Cerrado'+(t.cierreTs?' '+fmtDateTime(t.cierreTs):''):'');
+    return '<div style="font-size:11px;color:var(--tx3);margin-top:'+(compacto?'6px':'0')+'">'+txt+'</div>';
+  }
   var pasos=[
     {lbl:'Creado',ts:t.creadoTs},
     {lbl:'Tomado por Legal',ts:t.tomadoTs,extra:t.tomadoPor},
@@ -4026,7 +4043,7 @@ function ticketTimeline(t,compacto){
     {lbl:'Cerrado',ts:t.estado==='Resuelto'?t.cierreTs:''}
   ];
   // Tickets anteriores al timeline: si ya tienen respuesta o están cerrados, se marca el paso como hecho aunque falte la fecha
-  if(!pasos[2].ts&&(t.respuestaRaw||t.estado==='Resuelto'))pasos[2].sinFecha=true;
+  if(!pasos[2].ts&&(tieneResp(t)||t.estado==='Resuelto'))pasos[2].sinFecha=true;
   if(!pasos[1].ts&&(pasos[2].ts||pasos[2].sinFecha||t.estado==='Resuelto'))pasos[1].sinFecha=true;
   if(!pasos[3].ts&&t.estado==='Resuelto')pasos[3].sinFecha=true;
   if(compacto){
@@ -4930,7 +4947,7 @@ function enviarRecordatorio(ini){
 // Etapa del ticket según el timeline: nuevo → tomado → respondido (cumplido) → cerrado
 function etapaTicket(t){
   if(t.estado==='Resuelto')return 'cerrado';
-  if(t.respTs||t.respuestaRaw)return 'respondido';
+  if(tieneResp(t))return 'respondido';
   if(t.tomadoTs)return 'tomado';
   return 'nuevo';
 }
@@ -5047,7 +5064,7 @@ function renderTickets(){
     if(t.cierreSolPor&&t.estado!=='Resuelto')h+='<span class="badge" style="background:var(--bl-bg);color:var(--bl)">🔒 Cierre pendiente de OK</span>';
     if(t.reabiertoTs&&t.estado!=='Resuelto'&&!t.respTs)h+='<span class="badge" style="background:var(--am-bg);color:var(--am-tx)" title="Reabierto por el solicitante el '+fechaCorta(t.reabiertoTs)+'">🔄 Reabierto</span>';
     if(t.cierreAuto&&t.estado!=='Resuelto'&&t.respTs&&!t.esperaDesde)h+='<span class="badge" title="Se cierra automáticamente si el solicitante no escribe">🗓 Cierre auto '+fmtDate(String(t.cierreAuto).split('T')[0])+'</span>';
-    if(t.pm&&puedeGestionar)h+='<span class="badge" style="background:var(--am-bg);color:var(--am-tx)">📊 Management</span>';
+    if(t.pm&&currentUser.perfil==='Admin')h+='<span class="badge" style="background:var(--am-bg);color:var(--am-tx)">📊 Management</span>';
     h+=prioBadge(t);
     if(cat)h+='<span class="badge" style="background:'+col+'1A;color:'+col+'">'+escHtml(cat)+'</span>';
     var pz=paisTicket(t);if(pz)h+='<span class="badge">'+({AR:'🇦🇷 AR',UY:'🇺🇾 UY',PY:'🇵🇾 PY',Regional:'🌎 Regional'}[pz]||escHtml(pz))+'</span>';
@@ -5595,7 +5612,7 @@ function gestionarTicket(id){
     +(!t.tomadoTs&&t.estado!=='Resuelto'?'<button type="button" class="btnp" style="width:100%;margin-top:10px" data-tid="'+t.id+'" onclick="tomarTicket(this.dataset.tid)">🙋 Tomar ticket</button>':'');
   // Devolución: se marca a mano o sola al responder; desmarcarla solo lo puede el Admin
   var dv=document.getElementById('tk-devuelto');
-  dv.checked=!!(t.respTs||t.respuestaRaw);dv.disabled=dv.checked&&!esAdmin;
+  dv.checked=!!tieneResp(t);dv.disabled=dv.checked&&!esAdmin;
   // Deadline editable solo para Admin
   document.getElementById('tk-deadline-edit-wrap').style.display=esAdmin?'block':'none';
   document.getElementById('tk-deadline-edit').value=t.deadline||'';
