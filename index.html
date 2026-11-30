@@ -1446,12 +1446,12 @@ function mantenerSesion(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261130-1';
+var HUB_BUILD='20261130-2';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
     var r=await fetch(location.pathname+'?nv='+Date.now(),{cache:'no-store'});if(!r.ok)return;
-    var m=/var HUB_BUILD='([^']+)'/.exec(await r.text());
+    var m=/var HUB_BUILD='20261130-2']+)'/.exec(await r.text());
     if(m&&m[1]!==HUB_BUILD){VERSION_NUEVA=true;recargarSiSePuede();}
   }catch(e){}
 }
@@ -1778,7 +1778,7 @@ async function syncAll(){
     if(results[10].status==='fulfilled')fechas=results[10].value.map(mapFecha);
     if(results[11].status==='fulfilled')tickets=results[11].value.map(mapTicket);
     docs.forEach(function(d){var m=d.code.match(/-(\d{4})$/);if(m){var n=parseInt(m[1]);if(n>docSeq)docSeq=n;}});
-    renderAll();
+    renderAll();cargarMailsPend();
     var fallas=results.filter(function(r){return r.status==='rejected';});
     if(fallas.length){fallas.forEach(function(r){console.error('syncAll:',r.reason);});showToast('No se pudieron leer '+fallas.length+' lista(s): '+fallas.map(function(r){return String(r.reason&&r.reason.message||r.reason).split(':')[0];}).join(', '),true);}
     else showToast('Datos actualizados');
@@ -6611,6 +6611,40 @@ function avisosCircuito(ini){
 }
 function abrirTicketDesdeAviso(id){goTo('tickets',document.getElementById('nav-tickets'));gestionarTicket(id);}
 function mios0(){return tickets.filter(function(t){return t.cierreSolPor===currentUser.ini&&t.estado!=='Resuelto';});}
+// ─── MAILS PARA RESPONDER (marcados con bandera en Outlook) ─────────────────
+// El flujo "Mails con bandera" los copia cada 15 min a la lista privada Mails_Pendientes (solo Eduardo tiene acceso).
+// Nunca se muestran en la vista "Ver como" de otra persona.
+const LIST_MAILSPEND='Mails_Pendientes';
+var MAILS_PEND=null, MAILS_PEND_TODOS=false;
+async function cargarMailsPend(){
+  if(!currentUser||currentUser.perfil!=='Admin'||SIMULA||VER_COMO){MAILS_PEND=null;return;}
+  try{
+    MAILS_PEND=(await getListItems(LIST_MAILSPEND)).map(function(i){var f=i.fields||{};return {id:i.id,asunto:f.Title||'(sin asunto)',de:f.Remitente||'',recibido:f.Recibido||'',mid:f.MensajeId||'',vista:f.Vista||'',estado:f.Estado||''};})
+      .filter(function(m){return m.estado==='pendiente';}).sort(function(a,b){return a.recibido<b.recibido?-1:1;});
+  }catch(e){MAILS_PEND=null;}
+  try{renderAvisosLegal();}catch(e){}
+}
+function linkMail(m){return 'https://outlook.office.com/mail/deeplink/read/'+encodeURIComponent(m.mid);}
+async function mailListo(id){
+  var m=(MAILS_PEND||[]).filter(function(x){return String(x.id)===String(id);})[0];if(!m)return;
+  try{await updateListItem(LIST_MAILSPEND,id,{Estado:'listo',FechaListo:new Date().toISOString()});MAILS_PEND=MAILS_PEND.filter(function(x){return x!==m;});renderAvisosLegal();showToast('✓ Listo · si todavía tiene la bandera, podés sacársela en Outlook');}
+  catch(e){showToast('No se pudo marcar: '+e.message,true);}
+}
+function mailsPendHTML(){
+  if(!MAILS_PEND||!MAILS_PEND.length||SIMULA||VER_COMO||currentUser.perfil!=='Admin')return '';
+  var ms=MAILS_PEND, max=MAILS_PEND_TODOS?ms.length:5, viejos=ms.filter(function(m){return m.recibido&&(Date.now()-new Date(m.recibido))>3*864e5;}).length;
+  var filas=ms.slice(0,max).map(function(m){
+    var dias=m.recibido?Math.floor((Date.now()-new Date(m.recibido))/864e5):0;
+    return '<div style="display:flex;gap:10px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--brd);font-size:13px">'
+      +'<a href="'+escUrl(linkMail(m))+'" target="_blank" rel="noopener" title="'+escHtml(m.vista)+'" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tx);text-decoration:none"><b>'+escHtml(m.asunto)+'</b> <span style="color:var(--tx3)">· '+escHtml(m.de)+'</span></a>'
+      +'<span style="font-size:11px;white-space:nowrap;'+(dias>3?'color:var(--rd-tx);font-weight:600':'color:var(--tx3)')+'">'+(dias===0?'hoy':dias===1?'ayer':'hace '+dias+' días')+'</span>'
+      +'<a href="'+escUrl(linkMail(m))+'" target="_blank" rel="noopener" style="font-size:12px;color:var(--bl);font-weight:600;white-space:nowrap;text-decoration:none">Abrir ↗</a>'
+      +'<button class="btns" style="font-size:11px;padding:2px 8px" data-id="'+m.id+'" onclick="mailListo(this.dataset.id)" title="Ya lo respondí">✓ Listo</button></div>';}).join('');
+  return '<div class="card" style="margin-bottom:14px;border-left:4px solid #0369A1;padding:12px 16px">'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><div style="font-weight:600;font-size:14px">📌 Mails para responder ('+ms.length+')'+(viejos?' <span style="font-size:12px;color:var(--rd-tx);font-weight:600">· '+viejos+' con más de 3 días</span>':'')+'</div>'
+    +'<span style="font-size:11px;color:var(--tx3)">Marcalos con 🚩 en Outlook y aparecen acá (cada 15 min)</span></div>'
+    +filas+(ms.length>5?'<div style="padding:6px 8px;font-size:12px"><a href="#" onclick="MAILS_PEND_TODOS=!MAILS_PEND_TODOS;renderAvisosLegal();return false">'+(MAILS_PEND_TODOS?'Ver menos':'Ver los '+ms.length)+'</a></div>':'')+'</div>';
+}
 // ─── TICKETS NUEVOS DESDE LA ÚLTIMA VEZ ─────────────────────────────────────
 // Se guarda en este navegador hasta cuándo los viste (y cuáles abriste); nada del contenido.
 // Quedan en el inicio hasta que tocás "Ya los vi" o los abrís uno por uno.
@@ -6668,7 +6702,7 @@ function renderAvisosLegal(){
     });
   }
   var vh=vacAvisosHTML();
-  vh=nuevosDesdeHTML()+(vh?'<div class="card" style="margin-bottom:14px;border-left:4px solid var(--bl);padding:10px 14px">'+vh+'</div>':'');
+  vh=mailsPendHTML()+nuevosDesdeHTML()+(vh?'<div class="card" style="margin-bottom:14px;border-left:4px solid var(--bl);padding:10px 14px">'+vh+'</div>':'');
   if(!h&&!eq){el.innerHTML=vh;return;}
   el.innerHTML=vh+'<div class="card" style="margin-bottom:14px;border-left:4px solid var(--am);padding:12px 16px">'
     +(h?'<div style="font-weight:600;font-size:14px;margin-bottom:6px">⚠️ Para ponerte al día</div>'+h:'')
