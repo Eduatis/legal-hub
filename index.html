@@ -1448,7 +1448,7 @@ function mantenerSesion(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261130-5';
+var HUB_BUILD='20261130-6';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -6682,7 +6682,7 @@ document.addEventListener('click',function(e){
 // ─── PUNTEO CON ASISTENTE (IA) ───────────────────────────────────────────────
 // El Hub deja archivos en "Hub Noticias/punteo-ia" (SharePoint, solo Legal). En la PC de Eduardo un programa
 // los lee con Claude y contesta: preguntas por ticket, repreguntas y el resumen final. Tarda segundos a pocos minutos.
-var PIA={on:false,ini:'',nombre:'',sem:'',suf:'',tickets:[],preg:{},chat:{},res:{},dec:{},nota:{},pend:{},vistos:{},i:0,timer:null,fase:'',saludo:'',resumen:null,ultimoCambio:0};
+var PIA={camb:{},on:false,ini:'',nombre:'',sem:'',suf:'',tickets:[],preg:{},chat:{},res:{},dec:{},nota:{},pend:{},vistos:{},i:0,timer:null,fase:'',saludo:'',resumen:null,ultimoCambio:0};
 function piaBase(){return 'Hub%20Noticias/punteo-ia/';}
 async function piaPut(nombre,obj){
   var site=await getSiteId();
@@ -6741,7 +6741,7 @@ async function piaEmpezar(){
   var ini=(document.getElementById('pia-quien')||{}).value||currentUser.ini, u=legalUser(ini)||{};
   await cargarPunteo(true);
   PIA.ini=ini;PIA.nombre=primerNombre(u.name||ini);PIA.sem=semanaActualPunteo();PIA.suf=PIA.sem+'-'+ini;
-  PIA.preg={};PIA.chat={};PIA.res={};PIA.dec={};PIA.nota={};PIA.pend={};PIA.vistos={};PIA.i=0;PIA.resumen=null;PIA.fase='prep';
+  PIA.preg={};PIA.chat={};PIA.res={};PIA.dec={};PIA.nota={};PIA.pend={};PIA.vistos={};PIA.camb={};PIA.i=0;PIA.resumen=null;PIA.fase='prep';
   var abiertos=tickets.filter(function(t){return t.resp===ini&&t.estado!=='Resuelto';});
   var orden=abiertos.map(function(t,i){return {t:t,g:grupoPunteo(t),i:i};});ordenarTickets(abiertos,'deadline');
   orden=abiertos.map(function(t,i){return {t:t,g:grupoPunteo(t),i:i};}).sort(function(a,b){return a.g-b.g||a.i-b.i;});
@@ -6799,9 +6799,64 @@ function piaAplicarRep(tid,n,rep,silencioso){
   if(rep.repregunta)c.push({de:'ia',txt:rep.repregunta,n:n});else if(rep.acuse)c.push({de:'ia',txt:rep.acuse,fin:true});
   if(rep.nota)PIA.nota[tid]=rep.nota;
   if(rep.necesita_eduardo)PIA.dec[tid]=true;
+  // Cambios al ticket que propone el asistente (solo si hay y no se aplicaron antes)
+  var cam=piaFiltrarCambios(tid,rep.cambios||{});
+  if(Object.keys(cam).length&&!piaYaAplicado(tid,n))PIA.camb[tid]={c:cam,n:n};else delete PIA.camb[tid];
   // Si ya había elegido el resultado, se actualiza la nota guardada
   if(PIA.res[tid])piaGuardarPunteo(tid,PIA.res[tid],true);
   if(!silencioso){var t=PIA.tickets[PIA.i];if(t&&String(t.id)===String(tid))piaPintar();else{PIA.vistos[tid]=false;piaPintarLista();}}
+}
+// ── Cambios propuestos por el asistente: Camila (o Samira) los confirma con un clic ──
+var PIA_CAMBIOS_UI={tomado:'🙋 Marcarlo como tomado',novedad:'📝 Novedad',proximo_paso:'➡️ Próximo paso',decision_requerida:'❓ Decisión requerida',espera:'⏸ Ponerlo en espera de',nueva_fecha_estimada:'🎯 Nueva fecha estimada',devuelto:'📤 Marcar que ya se le respondió (le avisa al solicitante)',cerrar:'🔒 Cerrar el ticket'};
+function piaFiltrarCambios(tid,c){
+  var t=PIA.tickets.find(function(x){return String(x.id)===String(tid);});if(!t)return {};
+  var o={};
+  if(c.tomado&&!t.tomadoTs)o.tomado=true;
+  if(c.novedad&&String(c.novedad).trim()!==(t.nov||''))o.novedad=String(c.novedad).trim();
+  if(c.proximo_paso&&String(c.proximo_paso).trim()!==(t.prox||''))o.proximo_paso=String(c.proximo_paso).trim();
+  if(c.decision_requerida&&String(c.decision_requerida).trim()!==(t.dec||''))o.decision_requerida=String(c.decision_requerida).trim();
+  if(c.espera_de&&!t.esperaDesde)o.espera={de:String(c.espera_de).trim(),tipo:['sol','area','tercero'].indexOf(c.espera_tipo)>=0?c.espera_tipo:'tercero'};
+  if(c.nueva_fecha_estimada&&/^\d{4}-\d{2}-\d{2}$/.test(c.nueva_fecha_estimada)&&!t.venc&&c.nueva_fecha_estimada!==t.deadline)o.nueva_fecha_estimada=c.nueva_fecha_estimada;
+  if(c.devuelto&&!t.respTs)o.devuelto=true;
+  if(c.cerrar&&t.estado!=='Resuelto')o.cerrar=true;
+  return o;
+}
+function piaClaveApl(tid,n){return 'piaApl:'+PIA.suf+':'+tid+':'+n;}
+function piaYaAplicado(tid,n){try{return !!localStorage.getItem(piaClaveApl(tid,n));}catch(e){return false;}}
+function piaCambiosHTML(t){
+  var p=PIA.camb[t.id];if(!p)return '';
+  var filas=Object.keys(p.c).map(function(k){
+    var v=p.c[k], txt=k==='espera'?escHtml(v.de):k==='nueva_fecha_estimada'?fmtDate(v):(v===true?'':escHtml(v));
+    return '<label style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:14px;cursor:pointer"><input type="checkbox" class="pia-cb" data-k="'+k+'" '+(k==='cerrar'||k==='devuelto'?'':'checked')+' style="width:auto;margin-top:3px"><span><b>'+PIA_CAMBIOS_UI[k]+'</b>'+(txt?(k==='espera'||k==='nueva_fecha_estimada'?' ':': ')+txt:'')+'</span></label>';
+  }).join('');
+  return '<div style="margin:10px 0;padding:12px 14px;border:2px solid #7C3AED;border-radius:14px;background:var(--surf)">'
+    +'<div style="font-size:13px;font-weight:700;color:#7C3AED;margin-bottom:4px">✍️ Con lo que me contaste, propongo actualizar el ticket:</div>'+filas
+    +'<div style="display:flex;gap:8px;margin-top:8px"><button class="btnp" style="background:#7C3AED;border-color:#7C3AED" onclick="piaAplicarCambios()">✓ Aplicar lo marcado</button><button class="btns" onclick="piaDescartarCambios()">No, dejalo así</button></div></div>';
+}
+function piaDescartarCambios(){var t=PIA.tickets[PIA.i];if(!t||!PIA.camb[t.id])return;try{localStorage.setItem(piaClaveApl(t.id,PIA.camb[t.id].n),'no');}catch(e){}delete PIA.camb[t.id];piaPintar();}
+async function piaAplicarCambios(){
+  var t=PIA.tickets[PIA.i], p=t&&PIA.camb[t.id];if(!p)return;
+  var sel={};document.querySelectorAll('#pia-chat .pia-cb').forEach(function(cb){if(cb.checked)sel[cb.getAttribute('data-k')]=p.c[cb.getAttribute('data-k')];});
+  if(!Object.keys(sel).length){piaDescartarCambios();return;}
+  var ahora=new Date().toISOString(), f={}, hecho=[];
+  if(sel.tomado){f.FechaTomado=ahora;f.TomadoPor=t.resp;hecho.push('tomado');}
+  if(sel.novedad!=null){f.Novedad=sel.novedad;hecho.push('novedad');}
+  if(sel.proximo_paso!=null){f.ProximoPaso=sel.proximo_paso;hecho.push('próximo paso');}
+  if(sel.decision_requerida!=null){f.DecisionRequerida=sel.decision_requerida;hecho.push('decisión requerida');}
+  if(sel.espera){var de=sel.espera.de,q=sel.espera.tipo;f.EsperaDesde=todayStr();f.EsperaDe=de;f.EsperaTipo=q;f.RecordarEspera=q==='sol'?sumarDiasHabiles(new Date(),3)+'T00:00:00Z':null;f.CierreAuto=null;
+    f.Respuesta=(t.respuestaRaw?t.respuestaRaw+'\n\n':'')+selloAhora()+' ⏸ En espera de '+de+' (punteo)';if(!t.tomadoTs&&!f.FechaTomado){f.FechaTomado=ahora;f.TomadoPor=t.resp;}hecho.push('en espera de '+de);}
+  if(sel.nueva_fecha_estimada){f.Deadline=sel.nueva_fecha_estimada+'T00:00:00Z';hecho.push('fecha estimada '+fmtDate(sel.nueva_fecha_estimada));}
+  if(sel.devuelto){f.FechaRespuesta=ahora;f.CierreAuto=fechaCierreAuto(t);if(!t.tomadoTs&&!f.FechaTomado){f.FechaTomado=ahora;f.TomadoPor=t.resp;}Object.assign(f,avisoSolicitante(t,'respuesta','',f.CierreAuto));hecho.push('devuelto');}
+  try{
+    if(Object.keys(f).length){await updateListItem(LIST_TICKETS,t.id,f);
+      if(f.FechaTomado)t.tomadoTs=f.FechaTomado;if(f.Novedad!=null)t.nov=f.Novedad;if(f.ProximoPaso!=null)t.prox=f.ProximoPaso;if(f.DecisionRequerida!=null)t.dec=f.DecisionRequerida;
+      if(f.EsperaDesde){t.esperaDesde=f.EsperaDesde;t.esperaDe=f.EsperaDe;t.esperaTipo=f.EsperaTipo;}if(f.Respuesta)t.respuestaRaw=f.Respuesta;if(f.Deadline)t.deadline=sel.nueva_fecha_estimada;if(f.FechaRespuesta)t.respTs=f.FechaRespuesta;}
+    try{localStorage.setItem(piaClaveApl(t.id,p.n),'si');}catch(e){}
+    delete PIA.camb[t.id];
+    (PIA.chat[t.id]=PIA.chat[t.id]||[]).push({de:'ia',txt:'✔ Listo, actualicé el ticket'+(hecho.length?': '+hecho.join(', '):'')+'.'});
+    piaPintar();
+    if(sel.cerrar)await piaResultado('Cerrado');
+  }catch(e){showToast('No se pudo actualizar el ticket: '+e.message,true);}
 }
 function piaPintar(){
   if(PIA.fase!=='chat')return;
@@ -6809,6 +6864,7 @@ function piaPintar(){
   var sem=semaforoTicket(t), G=PUN_GRUPOS[grupoPunteo(t)], c=PIA.chat[t.id]||[], pensando=!!PIA.pend[t.id];
   var hechos=PIA.tickets.filter(function(x){return PIA.res[x.id];}).length;
   var burb=c.map(function(m){var ia=m.de==='ia';return '<div style="display:flex;'+(ia?'':'justify-content:flex-end')+';margin:8px 0"><div style="max-width:78%;padding:10px 14px;border-radius:14px;font-size:15px;line-height:1.5;white-space:pre-wrap;'+(ia?'background:var(--bl-bg);color:var(--tx);border-top-left-radius:4px':'background:var(--bl);color:#fff;border-top-right-radius:4px')+'">'+(ia?'<span style="font-size:12px;font-weight:700;color:var(--bl)">🤖 Asistente</span><br>':'')+escHtml(m.txt)+'</div></div>';}).join('')
+    +piaCambiosHTML(t)
     +(pensando?'<div style="margin:8px 0;color:var(--tx3);font-size:13px">🤖 El asistente está leyendo tu respuesta… <span style="font-size:11px">(podés seguir con el próximo ticket)</span></div>':'');
   var resBtn=function(v,lbl,col){var on=PIA.res[t.id]===v;return '<button class="'+(on?'btnp':'btns')+'" style="font-size:13px;padding:7px 14px'+(on?';background:'+col+';border-color:'+col:'')+'" onclick="piaResultado(\''+v+'\')">'+lbl+'</button>';};
   document.getElementById('pia-cuerpo').innerHTML='<div style="display:flex;height:100%">'
