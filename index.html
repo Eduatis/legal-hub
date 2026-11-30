@@ -107,6 +107,8 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
 .pant-click{transition:background .15s}.pant-click:hover{background:var(--bl-bg)}
 .mapa-forma{transition:transform .2s ease;transform-box:fill-box;transform-origin:center}.mapa-pais.activo .mapa-forma{transform:scale(1.09)}.mapa-pais.activo{filter:drop-shadow(0 3px 6px rgba(0,0,0,.25))}
 .mapa-marca{opacity:0;transition:opacity .25s;pointer-events:none}.mapa-marca.visible{opacity:.3}
+#tickets-list{padding:4px 12px;margin:0 -12px}.tk-card{transition:transform .15s ease,box-shadow .15s ease;position:relative}.tk-card:hover,.tk-card.tk-sel{transform:scale(1.02);box-shadow:0 8px 24px rgba(0,0,0,.14);z-index:2}.tk-card.tk-sel{outline:2px solid var(--bl);outline-offset:-1px}
+#tk-zoom{position:fixed;inset:0;z-index:620;background:rgba(10,10,14,.86);backdrop-filter:blur(6px);display:none;align-items:flex-start;justify-content:center;padding:4vh 16px;overflow:auto}#tk-zoom .tk-zoom-in{width:min(1000px,94vw);zoom:1.25}#tk-zoom .tk-zoom-in .tk-card{transform:none!important;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 .tk-cont{flex:1;min-width:120px;background:var(--surf);border:1px solid var(--brd);border-radius:10px;padding:12px 14px;cursor:pointer}
 .tk-cont.on{border-color:var(--bl);box-shadow:0 0 0 2px var(--bl-bg)}
 @keyframes slideIn{from{transform:translateX(100%)}to{transform:translateX(0)}}
@@ -1446,7 +1448,7 @@ function mantenerSesion(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261130-3';
+var HUB_BUILD='20261130-4';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -2636,7 +2638,7 @@ function fechasAmigables(t){
 }
 function tarjetaSolicitante(t){
   var e=estadoAmigable(t), cat=catDeTicket(t), col=CAT_COLOR[cat]||'#9CA3AF', fx=fechasAmigables(t);
-  var h='<div class="card tk-mio" data-tid="'+t.id+'" onclick="verTicket(this.dataset.tid)" style="margin-bottom:10px;padding:0;overflow:hidden;display:flex'+(t.estado==='Resuelto'?';opacity:.8':'')+'">';
+  var h='<div class="card tk-mio tk-card" data-tid="'+t.id+'" onclick="verTicket(this.dataset.tid)" style="margin-bottom:10px;padding:0;overflow:hidden;display:flex'+(t.estado==='Resuelto'?';opacity:.8':'')+'">';
   h+='<div style="width:6px;flex-shrink:0;background:'+col+'"></div><div style="flex:1;padding:12px 16px;min-width:0">';
   var sem=t.estado!=='Resuelto'?semaforoTicket(t):null, pz=paisTicket(t);
   h+='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px">'+(noVisto(t,leerVistos())?'<span class="badge" style="background:var(--bl);color:#fff;font-weight:600">🔔 Nuevo</span>':'')+'<span class="badge" style="background:'+e.bg+';color:'+e.col+';font-weight:600">'+e.icon+' '+escHtml(e.lbl)+'</span>'
@@ -5032,7 +5034,7 @@ function renderTickets(){
     var col=CAT_COLOR[cat]||'#9CA3AF', sector=sectorSolicitante(t);
     var critPend=t.urgencia==='Crítica'&&t.estado!=='Resuelto';
     var dias=Math.floor((new Date()-new Date(t.fecha))/86400000);
-    var h='<div class="card" style="margin-bottom:10px;padding:0;overflow:hidden;display:flex'+(critPend?';border:2px solid var(--rd)':'')+(et==='cerrado'?';opacity:.78':'')+'">';
+    var h='<div class="card tk-card" data-tid="'+t.id+'" style="margin-bottom:10px;padding:0;overflow:hidden;display:flex'+(critPend?';border:2px solid var(--rd)':'')+(et==='cerrado'?';opacity:.78':'')+'">';
     h+='<div title="Categoría: '+escHtml(cat||'—')+'" style="width:6px;flex-shrink:0;background:'+col+'"></div>';
     h+='<div style="flex:1;padding:12px 16px;min-width:0'+(critPend?';background:var(--rd-bg)':'')+'">';
     h+='<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">';
@@ -6612,6 +6614,71 @@ function avisosCircuito(ini){
 }
 function abrirTicketDesdeAviso(id){goTo('tickets',document.getElementById('nav-tickets'));gestionarTicket(id);}
 function mios0(){return tickets.filter(function(t){return t.cierreSolPor===currentUser.ini&&t.estado!=='Resuelto';});}
+// ─── LISTA DE TICKETS: NAVEGAR CON FLECHAS Y AGRANDAR ───────────────────────
+// ↑/↓ recorre los tickets (el elegido se agranda y queda marcado); Enter o clic lo abre en grande; Esc cierra.
+// En la vista grande, ←/→ o ↑/↓ pasan al anterior/siguiente.
+var TK_SEL=-1;
+function tkCards(){return Array.prototype.slice.call(document.querySelectorAll('#tickets-list .tk-card'));}
+function tkMarcar(i,scroll){
+  var cs=tkCards();if(!cs.length)return;
+  i=Math.max(0,Math.min(cs.length-1,i));TK_SEL=i;
+  cs.forEach(function(c,k){c.classList.toggle('tk-sel',k===i);});
+  if(scroll)cs[i].scrollIntoView({block:'center',behavior:'smooth'});
+}
+function tkZoomAbierto(){var z=document.getElementById('tk-zoom');return !!(z&&z.style.display==='flex');}
+function tkAbrirZoom(i){
+  var cs=tkCards();if(!cs[i])return;
+  // Las tarjetas de solicitante ya abren su detalle al tocarlas
+  if(cs[i].getAttribute('onclick')){cs[i].click();return;}
+  tkMarcar(i,true);
+  var z=document.getElementById('tk-zoom');
+  if(!z){
+    z=document.createElement('div');z.id='tk-zoom';
+    z.addEventListener('click',function(e){
+      if(e.target===z){tkCerrarZoom();return;}
+      if(e.target.closest&&e.target.closest('.tk-zoom-nav'))return;
+      // Si toca un botón o link de la tarjeta, se cierra la vista grande y la acción sigue normalmente
+      if(e.target.closest&&e.target.closest('button,a,select,input,textarea'))tkCerrarZoom();
+    },true);
+    document.body.appendChild(z);
+  }
+  var n=cs.length;
+  z.innerHTML='<div class="tk-zoom-in"><div class="tk-zoom-nav" style="display:flex;justify-content:space-between;align-items:center;color:#fff;font-size:12px;margin-bottom:8px"><span>Ticket '+(i+1)+' de '+n+' · ←/→ para pasar · Esc para cerrar</span>'
+    +'<span style="display:flex;gap:6px"><button class="btns" style="font-size:11px;padding:2px 10px" onclick="event.stopPropagation();tkMoverZoom(-1)"'+(i?'':' disabled')+'>◀</button><button class="btns" style="font-size:11px;padding:2px 10px" onclick="event.stopPropagation();tkMoverZoom(1)"'+(i<n-1?'':' disabled')+'>▶</button><button class="btns" style="font-size:11px;padding:2px 10px" onclick="event.stopPropagation();tkCerrarZoom()">✕</button></span></div>'
+    +cs[i].outerHTML+tkDetalleZoom(cs[i].getAttribute('data-tid'))+'</div>';
+  z.style.display='flex';
+}
+// En la vista grande: descripción completa e historial (en la tarjeta de la lista van recortados)
+function tkDetalleZoom(id){
+  var t=tickets.find(function(x){return String(x.id)===String(id);});if(!t)return '';
+  var sec=function(tit,txt){return txt?'<div style="margin-top:10px"><div style="font-size:11px;font-weight:700;color:var(--tx3);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">'+tit+'</div><div style="font-size:13px;line-height:1.55;white-space:pre-wrap">'+escHtml(txt)+'</div></div>':'';};
+  var h=sec('Descripción completa',t.cuerpoRaw)+sec('Historial',t.respuestaRaw);
+  if(t.notaDeleg)h+=sec('🔒 Comentario interno de delegación',t.notaDeleg);
+  return h?'<div class="card" style="margin-top:10px;padding:14px 18px;max-height:46vh;overflow:auto">'+h+'</div>':'';
+}
+function tkMoverZoom(d){var n=tkCards().length;var i=TK_SEL+d;if(i<0||i>=n)return;tkAbrirZoom(i);}
+function tkCerrarZoom(){var z=document.getElementById('tk-zoom');if(z){z.style.display='none';z.innerHTML='';}}
+document.addEventListener('keydown',function(e){
+  var pag=document.getElementById('page-tickets');if(!pag||!pag.classList.contains('active'))return;
+  var tag=(e.target&&e.target.tagName)||'';if(/INPUT|TEXTAREA|SELECT/.test(tag)||(e.target&&e.target.isContentEditable))return;
+  if(document.querySelector('.formov.open'))return;
+  if(tkZoomAbierto()){
+    if(e.key==='Escape'){tkCerrarZoom();e.preventDefault();}
+    else if(e.key==='ArrowRight'||e.key==='ArrowDown'){tkMoverZoom(1);e.preventDefault();}
+    else if(e.key==='ArrowLeft'||e.key==='ArrowUp'){tkMoverZoom(-1);e.preventDefault();}
+    return;
+  }
+  if(e.key==='ArrowDown'){tkMarcar(TK_SEL<0?0:TK_SEL+1,true);e.preventDefault();}
+  else if(e.key==='ArrowUp'){tkMarcar(TK_SEL<0?0:TK_SEL-1,true);e.preventDefault();}
+  else if(e.key==='Enter'&&TK_SEL>=0){tkAbrirZoom(TK_SEL);e.preventDefault();}
+});
+// El mouse también elige (así flechas y mouse no se pisan) y un clic en la tarjeta (no en sus botones) la agranda
+document.addEventListener('mouseover',function(e){var c=e.target.closest&&e.target.closest('#tickets-list .tk-card');if(!c)return;var i=tkCards().indexOf(c);if(i>=0&&i!==TK_SEL)tkMarcar(i,false);});
+document.addEventListener('click',function(e){
+  var c=e.target.closest&&e.target.closest('#tickets-list .tk-card');if(!c||c.getAttribute('onclick'))return;
+  if(e.target.closest('button,a,select,input,textarea,label,details,summary'))return;
+  var i=tkCards().indexOf(c);if(i>=0)tkAbrirZoom(i);
+});
 // ─── MAILS PARA RESPONDER (marcados con bandera en Outlook) ─────────────────
 // El flujo "Mails con bandera" los copia cada 15 min a la lista privada Mails_Pendientes (solo Eduardo tiene acceso).
 // Nunca se muestran en la vista "Ver como" de otra persona.
