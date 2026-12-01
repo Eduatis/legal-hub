@@ -1450,7 +1450,7 @@ function mantenerSesion(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261201-1';
+var HUB_BUILD='20261201-2';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -2981,7 +2981,7 @@ async function renderPunteo(){
     +'<div><div style="font-size:18px;font-weight:700;color:var(--bl)">Punteo semana '+escHtml(sem.split('-S')[1]||sem)+(esActual?' <span style="font-size:12px;font-weight:400;color:var(--tx3)">'+rangoTxt(lunes)+' · en curso</span>':'')+'</div>'
     +'<div style="font-size:12px;color:var(--tx2);margin-top:2px">Repasá los tickets abiertos uno por uno: ¿avanzó o no? Cada semana arranca desde lo que quedó la anterior.</div></div>'
     +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select class="fsel" onchange="PUN.sem=this.value;renderPunteo()">'+semanas.map(function(s){return '<option value="'+escHtml(s)+'"'+(s===sem?' selected':'')+'>Semana '+escHtml(s.split('-S')[1]||s)+' · '+escHtml(s.split('-S')[0])+(s===actual?' (actual)':'')+'</option>';}).join('')+'</select>'
-    +(esActual?'<button class="btnp" style="background:#7C3AED;border-color:#7C3AED" onclick="abrirPuntaIA()">🤖 Punteo con asistente</button>':'')+(currentUser.perfil==='Admin'&&!SIMULA&&!VER_COMO?'<button class="btns" style="border-color:#7C3AED;color:#7C3AED" onclick="pedirRepaso()">📣 Pedir repaso</button>':'')+(esActual&&lista.length?'<button class="btns" onclick="abrirPunteo()">'+(hechos?'▶ Seguir punteo manual':'▶ Punteo manual')+'</button>':'')+'</div></div>'
+    +(esActual?'<button class="btnp" style="background:#7C3AED;border-color:#7C3AED" onclick="abrirPuntaIA()">'+dwightAv(18)+'Punteo con Dwight</button>':'')+(currentUser.perfil==='Admin'&&!SIMULA&&!VER_COMO?'<button class="btns" style="border-color:#7C3AED;color:#7C3AED" onclick="pedirRepaso()">📣 Pedir repaso</button>':'')+(esActual&&lista.length?'<button class="btns" onclick="abrirPunteo()">'+(hechos?'▶ Seguir punteo manual':'▶ Punteo manual')+'</button>':'')+'</div></div>'
     +'<div style="height:8px;background:var(--surf2);border-radius:6px;margin:14px 0 8px;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:var(--gr-tx)"></div></div>'
     +'<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px"><span><b>'+hechos+'/'+lista.length+'</b> punteados</span><span style="color:var(--gr-tx)">✅ '+cuenta['Avanzó']+' avanzaron</span><span style="color:var(--am-tx)">⏸ '+cuenta['Sin avance']+' sin avance</span><span>🔒 '+cuenta['Cerrado']+' cerrados</span>'+(pend?'<span style="color:var(--tx3)">⏳ '+pend+' pendientes</span>':'')+(rojos?'<span style="color:var(--rd-tx);font-weight:600">🔴 '+rojos+' con 2+ semanas sin avance</span>':'')+'</div>'
     +(PUN.ok?'':'<div style="font-size:12px;color:var(--rd-tx);margin-top:8px">No se pudo leer la lista Punteo_Tickets de SharePoint.</div>')
@@ -5606,7 +5606,7 @@ function gestionarTicket(id){
     +(t.cuerpo?'<div style="font-size:11px;color:var(--tx3);margin-top:4px;white-space:pre-wrap">'+t.cuerpo+'</div>':'');
   // Timeline + botón "Tomar ticket" si Legal todavía no lo tomó
   header.insertAdjacentHTML('beforeend',bannerPedidoCierre(t));
-  if(currentUser.perfil==='Admin'&&!SIMULA&&!VER_COMO&&t.resp&&t.resp!==currentUser.ini&&t.estado!=='Resuelto')header.insertAdjacentHTML('beforeend','<div style="margin-top:8px"><button class="btns" style="font-size:12px;border-color:#7C3AED;color:#7C3AED" data-tid="'+t.id+'" onclick="pedirEstadoTicket(this.dataset.tid)">🤖 Pedir estado a '+escHtml(vacNombre(t.resp))+'</button></div>');
+  if(currentUser.perfil==='Admin'&&!SIMULA&&!VER_COMO&&t.resp&&t.resp!==currentUser.ini&&t.estado!=='Resuelto')header.insertAdjacentHTML('beforeend','<div style="margin-top:8px"><button class="btns" style="font-size:12px;border-color:#7C3AED;color:#7C3AED" data-tid="'+t.id+'" onclick="pedirEstadoTicket(this.dataset.tid)">'+dwightAv(16)+'Pedir estado (Dwight) a '+escHtml(vacNombre(t.resp))+'</button></div>');
   header.insertAdjacentHTML('beforeend','<div id="tk-correos" data-tid="'+t.id+'">'+correosHTML(t)+'</div>');seguirBusquedaCorreos(t);
   if(t.delegadoDe&&t.estado!=='Resuelto')header.insertAdjacentHTML('beforeend','<div style="margin-top:8px;padding:10px 12px;border-radius:var(--rs);background:var(--bl-bg);color:var(--bl);font-size:12px">🏖️ '+(String(t.planVac).split('|')[0]==='urgente'?'Llegó como <b>urgente</b> porque '+escHtml(vacNombre(t.delegadoDe))+' está de vacaciones':'Te lo delegó <b>'+escHtml(vacNombre(t.delegadoDe))+'</b>'+(t.delegadoTs?' el '+fmtDateTime(t.delegadoTs):''))+(t.notaDeleg?'<div style="margin-top:4px;color:var(--tx)">“'+escHtml(t.notaDeleg)+'”</div><div style="font-size:10px;color:var(--tx3);margin-top:2px">🔒 Comentario interno, el solicitante no lo ve</div>':'')+'</div>');
   document.getElementById('tk-timeline').innerHTML=ticketTimeline(t,false)
@@ -6675,7 +6675,7 @@ function tkDetalleZoom(id){
   var sec=function(tit,txt){return txt?'<div style="margin-top:10px"><div style="font-size:11px;font-weight:700;color:var(--tx3);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">'+tit+'</div><div style="font-size:13px;line-height:1.55;white-space:pre-wrap">'+escHtml(txt)+'</div></div>':'';};
   var h=sec('Descripción completa',t.cuerpoRaw)+sec('Historial',t.respuestaRaw);
   if(t.notaDeleg)h+=sec('🔒 Comentario interno de delegación',t.notaDeleg);
-  if(currentUser.perfil==='Admin'&&!SIMULA&&!VER_COMO&&t.resp&&t.resp!==currentUser.ini&&t.estado!=='Resuelto')h+='<div style="margin-top:12px"><button class="btns" style="border-color:#7C3AED;color:#7C3AED" data-tid="'+t.id+'" onclick="pedirEstadoTicket(this.dataset.tid)">🤖 Pedir estado a '+escHtml(vacNombre(t.resp))+'</button></div>';
+  if(currentUser.perfil==='Admin'&&!SIMULA&&!VER_COMO&&t.resp&&t.resp!==currentUser.ini&&t.estado!=='Resuelto')h+='<div style="margin-top:12px"><button class="btns" style="border-color:#7C3AED;color:#7C3AED" data-tid="'+t.id+'" onclick="pedirEstadoTicket(this.dataset.tid)">'+dwightAv(16)+'Pedir estado (Dwight) a '+escHtml(vacNombre(t.resp))+'</button></div>';
   return h?'<div class="card" style="margin-top:10px;padding:14px 18px;max-height:46vh;overflow:auto">'+h+'</div>':'';
 }
 function tkMoverZoom(d){var n=tkCards().length;var i=TK_SEL+d;if(i<0||i>=n)return;tkAbrirZoom(i);}
@@ -6743,7 +6743,7 @@ function abrirPuntaIA(){
   var ov=piaOverlay();
   ov.querySelector('#pia-cuerpo').innerHTML='<div style="max-width:560px;margin:8vh auto;text-align:center">'
     +'<div style="font-size:44px">🤖</div><div style="font-size:24px;font-weight:800;margin:6px 0">Punteo con asistente</div>'
-    +'<div style="font-size:14px;color:var(--tx2);line-height:1.6;margin-bottom:18px">El asistente leyó cada ticket y te va a hacer preguntas puntuales, de a uno, empezando por lo más urgente. Contestás como en un chat; si hace falta, repregunta. Al final, le llega a Eduardo un resumen.</div>'
+    +'<div style="font-size:14px;color:var(--tx2);line-height:1.6;margin-bottom:18px">Dwight leyó cada ticket y te va a hacer preguntas puntuales, de a uno, empezando por lo más urgente. Contestás como en un chat; si hace falta, repregunta. Al final, le llega a Eduardo un resumen.</div>'
     +(opciones.length>1?'<div style="margin-bottom:14px"><label style="font-size:13px;color:var(--tx2)">¿De quién es el punteo? </label><select id="pia-quien" class="fsel" style="width:auto">'+opciones.map(function(u){return '<option value="'+u.ini+'"'+(u.ini==='CS'?' selected':'')+'>'+escHtml(u.name)+'</option>';}).join('')+'</select></div>':'')
     +'<button class="btnp" style="font-size:16px;padding:12px 28px" onclick="piaEmpezar()">▶ Empezar</button>'
     +'<div style="font-size:11px;color:var(--tx3);margin-top:14px">Enter envía · ↑/↓ cambian de ticket · Esc sale (lo que respondiste queda guardado)</div></div>';
@@ -6753,7 +6753,7 @@ function piaOverlay(){
   if(!ov){
     ov=document.createElement('div');ov.id='pia-ov';
     ov.style.cssText='position:fixed;inset:0;z-index:660;background:var(--bg);display:flex;flex-direction:column';
-    ov.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 18px;border-bottom:1px solid var(--brd);background:var(--surf)"><div style="font-weight:700">🤖 Punteo con asistente <span id="pia-sub" style="font-weight:400;color:var(--tx3);font-size:12px"></span></div><div style="display:flex;gap:8px"><button class="btns" id="pia-fin-btn" style="display:none" onclick="piaTerminar()">🏁 Terminar</button><button class="btns" onclick="piaCerrar()">✕ Salir</button></div></div><div id="pia-cuerpo" style="flex:1;overflow:auto"></div>';
+    ov.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 18px;border-bottom:1px solid var(--brd);background:var(--surf)"><div style="font-weight:700">'+dwightAv(22)+'Punteo con Dwight <span id="pia-sub" style="font-weight:400;color:var(--tx3);font-size:12px"></span></div><div style="display:flex;gap:8px"><button class="btns" id="pia-fin-btn" style="display:none" onclick="piaTerminar()">🏁 Terminar</button><button class="btns" onclick="piaCerrar()">✕ Salir</button></div></div><div id="pia-cuerpo" style="flex:1;overflow:auto"></div>';
     document.body.appendChild(ov);
   }
   ov.style.display='flex';PIA.on=true;return ov;
@@ -6778,7 +6778,7 @@ async function piaEmpezar(ped){
     if(!arch['sesion-'+PIA.suf+'.json'])await piaPut('sesion-'+PIA.suf+'.json',{nombre:PIA.nombre,ini:ini,semana:PIA.sem,modo:ped?ped.tipo:'semanal',consulta:ped?ped.consulta:'',creado:new Date().toISOString(),tickets:PIA.tickets.map(piaTicketDatos)});
     else await piaRestaurar(arch);
   }catch(e){piaEspera('⚠️ '+e.message,true);return;}
-  piaEspera('El asistente está leyendo los '+PIA.tickets.length+' tickets de '+escHtml(PIA.nombre)+'…<div style="font-size:12px;color:var(--tx3);margin-top:8px">Suele tardar 1 a 2 minutos. Si pasan más de 5, avisale a Eduardo: su PC tiene que estar prendida.</div>');
+  piaEspera('Dwight está leyendo los '+PIA.tickets.length+' tickets de '+escHtml(PIA.nombre)+'…<div style="font-size:12px;color:var(--tx3);margin-top:8px">Suele tardar 1 a 2 minutos. Si pasan más de 5, avisale a Eduardo: su PC tiene que estar prendida.</div>');
   piaPoll();
 }
 function piaEspera(html,error){
@@ -6885,9 +6885,9 @@ function piaPintar(){
   var t=PIA.tickets[PIA.i];if(!t)return;PIA.vistos[t.id]=true;
   var sem=semaforoTicket(t), G=PUN_GRUPOS[grupoPunteo(t)], c=PIA.chat[t.id]||[], pensando=!!PIA.pend[t.id];
   var hechos=PIA.tickets.filter(function(x){return PIA.res[x.id];}).length;
-  var burb=c.map(function(m){var ia=m.de==='ia';return '<div style="display:flex;'+(ia?'':'justify-content:flex-end')+';margin:8px 0"><div style="max-width:78%;padding:10px 14px;border-radius:14px;font-size:15px;line-height:1.5;white-space:pre-wrap;'+(ia?'background:var(--bl-bg);color:var(--tx);border-top-left-radius:4px':'background:var(--bl);color:#fff;border-top-right-radius:4px')+'">'+(ia?'<span style="font-size:12px;font-weight:700;color:var(--bl)">🤖 Asistente</span><br>':'')+escHtml(m.txt)+'</div></div>';}).join('')
+  var burb=c.map(function(m){var ia=m.de==='ia';return '<div style="display:flex;'+(ia?'':'justify-content:flex-end')+';margin:8px 0"><div style="max-width:78%;padding:10px 14px;border-radius:14px;font-size:15px;line-height:1.5;white-space:pre-wrap;'+(ia?'background:var(--bl-bg);color:var(--tx);border-top-left-radius:4px':'background:var(--bl);color:#fff;border-top-right-radius:4px')+'">'+(ia?'<span style="font-size:12px;font-weight:700;color:var(--bl)">'+dwightAv(20)+'Dwight</span><br>':'')+escHtml(m.txt)+'</div></div>';}).join('')
     +piaCambiosHTML(t)
-    +(pensando?'<div style="margin:8px 0;color:var(--tx3);font-size:13px">🤖 El asistente está leyendo tu respuesta… <span style="font-size:11px">(podés seguir con el próximo ticket)</span></div>':'');
+    +(pensando?'<div style="margin:8px 0;color:var(--tx3);font-size:13px">'+dwightAv(16)+'Dwight está leyendo tu respuesta… <span style="font-size:11px">(podés seguir con el próximo ticket)</span></div>':'');
   var resBtn=function(v,lbl,col){var on=PIA.res[t.id]===v;return '<button class="'+(on?'btnp':'btns')+'" style="font-size:13px;padding:7px 14px'+(on?';background:'+col+';border-color:'+col:'')+'" onclick="piaResultado(\''+v+'\')">'+lbl+'</button>';};
   document.getElementById('pia-cuerpo').innerHTML='<div style="display:flex;height:100%">'
     +'<div id="pia-lista" style="width:280px;flex-shrink:0;border-right:1px solid var(--brd);overflow:auto;background:var(--surf)"></div>'
@@ -6914,7 +6914,7 @@ function piaPintarLista(){
   el.innerHTML='<div style="padding:10px 12px;font-size:11px;font-weight:700;color:var(--tx3);text-transform:uppercase">Tickets</div>'+PIA.tickets.map(function(t,i){
     var r=PIA.res[t.id], ic=r==='Avanzó'?'✅':r==='Sin avance'?'⏸':r==='Cerrado'?'🔒':'○';
     var nuevo=PIA.vistos[t.id]===false, pens=!!PIA.pend[t.id];
-    return '<div onclick="PIA.i='+i+';piaPintar()" style="padding:8px 12px;cursor:pointer;font-size:13px;display:flex;gap:8px;align-items:center;'+(i===PIA.i?'background:var(--bl-bg);font-weight:600':'')+'"><span>'+ic+'</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PUN_GRUPOS[grupoPunteo(t)].icon+' '+t.asunto+'</span>'+(nuevo?'<span title="El asistente te repreguntó" style="color:var(--bl);font-weight:700">💬</span>':pens?'<span title="Pensando">⏳</span>':'')+(PIA.dec[t.id]?'<span title="Necesita a Eduardo">⚑</span>':'')+'</div>';}).join('');
+    return '<div onclick="PIA.i='+i+';piaPintar()" style="padding:8px 12px;cursor:pointer;font-size:13px;display:flex;gap:8px;align-items:center;'+(i===PIA.i?'background:var(--bl-bg);font-weight:600':'')+'"><span>'+ic+'</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+PUN_GRUPOS[grupoPunteo(t)].icon+' '+t.asunto+'</span>'+(nuevo?'<span title="Dwight te repreguntó" style="color:var(--bl);font-weight:700">💬</span>':pens?'<span title="Pensando">⏳</span>':'')+(PIA.dec[t.id]?'<span title="Necesita a Eduardo">⚑</span>':'')+'</div>';}).join('');
 }
 function piaMover(d){var n=PIA.i+d;if(n>=PIA.tickets.length){piaTerminar();return;}if(n<0)return;PIA.i=n;piaPintar();}
 document.addEventListener('keydown',function(e){
@@ -7012,7 +7012,7 @@ function pedidosPunteoHTML(){
   if(!PEDPUN||SIMULA||VER_COMO)return '';
   var mios=PEDPUN.filter(function(p){return p.persona===currentUser.ini&&(p.estado==='pendiente'||p.estado==='');});
   var h=mios.map(function(p){
-    return '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--brd)"><div style="flex:1;min-width:220px;font-size:14px"><b>🤖 '+(p.tipo==='semanal'?'Tu punteo semanal':p.tipo==='ticket'?'Eduardo te pregunta '+escHtml(pedidoTxt(p)):'Eduardo te pide un repaso de tus tickets')+'</b>'
+    return '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--brd)"><div style="flex:1;min-width:220px;font-size:14px"><b>'+dwightAv(20)+(p.tipo==='semanal'?'Tu punteo semanal':p.tipo==='ticket'?'Eduardo te pregunta '+escHtml(pedidoTxt(p)):'Eduardo te pide un repaso de tus tickets')+'</b>'
       +(p.consulta?'<div style="font-size:13px;color:var(--tx2);margin-top:2px">“'+escHtml(p.consulta)+'”</div>':'')+'</div>'
       +'<button class="btnp" style="background:#7C3AED;border-color:#7C3AED" data-id="'+p.id+'" onclick="abrirPedidoPIA(this.dataset.id)">Empezar</button></div>';}).join('');
   var esperando='';
@@ -7067,7 +7067,7 @@ function pedirRepaso(){
   ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:640;display:flex;align-items:center;justify-content:center;padding:16px';
   ov.onclick=function(e){if(e.target===ov)ov.style.display='none';};if(!ov.parentNode)document.body.appendChild(ov);
   ov.innerHTML='<div style="background:var(--surf);border-radius:14px;max-width:480px;width:100%;padding:20px 22px">'
-    +'<div style="font-size:16px;font-weight:700;margin-bottom:4px">📣 Pedir un repaso con el asistente</div><div style="font-size:12px;color:var(--tx2);margin-bottom:12px">Le llega por mail y Teams; cuando termine, te llega el resumen.</div>'
+    +'<div style="font-size:16px;font-weight:700;margin-bottom:4px">📣 Pedir un repaso con Dwight</div><div style="font-size:12px;color:var(--tx2);margin-bottom:12px">Le llega por mail y Teams; cuando termine, te llega el resumen.</div>'
     +'<div class="field"><label>¿A quién?</label><select id="rep-quien">'+leg.map(function(u){return '<option value="'+u.ini+'">'+escHtml(u.name)+'</option>';}).join('')+'</select></div>'
     +'<div class="field"><label>¿Algo en particular? <span style="color:var(--tx3);font-weight:400">(opcional)</span></label><textarea id="rep-que" style="min-height:60px" placeholder="Ej: antes del directorio del jueves, quiero saber qué está trabado en UY"></textarea></div>'
     +'<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btns" onclick="document.getElementById(\'cierre-ov\').style.display=\'none\'">Cancelar</button><button class="btnp" style="background:#7C3AED;border-color:#7C3AED" onclick="enviarPedidoRepaso(this)">Enviar pedido</button></div></div>';
@@ -7083,7 +7083,7 @@ async function pedirEstadoTicket(id){
   var t=tickets.find(function(x){return String(x.id)===String(id);});if(!t)return;
   if(currentUser.perfil!=='Admin'||SIMULA||VER_COMO)return;
   if(t.resp===currentUser.ini){showToast('Ese ticket es tuyo 🙂',true);return;}
-  var q=prompt('🤖 ¿Qué querés saber de '+numLimpio(t)+'? ('+vacNombre(t.resp)+' va a contestar las preguntas del asistente)\n\nEj: ¿se llega a la firma del 5/12? ¿el propietario respondió?','');
+  var q=prompt('🤖 ¿Qué querés saber de '+numLimpio(t)+'? ('+vacNombre(t.resp)+' va a contestar las preguntas de Dwight)\n\nEj: ¿se llega a la firma del 5/12? ¿el propietario respondió?','');
   if(q===null)return;
   try{await crearPedidoPunteo({tipo:'ticket',persona:t.resp,ticketId:t.id,num:numLimpio(t),asunto:t.asuntoRaw,consulta:q.trim()});showToast('🤖 Pedido enviado a '+vacNombre(t.resp)+' — te aviso cuando conteste');}
   catch(e){showToast('No se pudo enviar: '+e.message,true);}
@@ -7100,7 +7100,7 @@ async function cargarResumenesPIA(){
 }
 function resumenesPIAHTML(){
   if(!PIA_RESUMENES||!PIA_RESUMENES.length||SIMULA||VER_COMO||currentUser.perfil!=='Admin')return '';
-  return PIA_RESUMENES.map(function(r){return '<div class="card" style="margin-bottom:14px;border-left:4px solid #7C3AED;padding:14px 18px"><details><summary style="cursor:pointer;font-weight:600;font-size:14px">🤖 Resumen del punteo de '+escHtml(r.nombre||'')+' — '+escHtml(r.titular||'')+'</summary><div style="margin-top:10px">'+piaResumenHTML(r)+'</div></details></div>';}).join('');
+  return PIA_RESUMENES.map(function(r){return '<div class="card" style="margin-bottom:14px;border-left:4px solid #7C3AED;padding:14px 18px"><details><summary style="cursor:pointer;font-weight:600;font-size:14px">'+dwightAv(18)+'Resumen del punteo de '+escHtml(r.nombre||'')+' — '+escHtml(r.titular||'')+'</summary><div style="margin-top:10px">'+piaResumenHTML(r)+'</div></details></div>';}).join('');
 }
 // ─── MAILS PARA RESPONDER (marcados con bandera en Outlook) ─────────────────
 // El flujo "Mails con bandera" los copia cada 15 min a la lista privada Mails_Pendientes (solo Eduardo tiene acceso).
@@ -7131,7 +7131,9 @@ async function mailATicket(id){
     [90,180,300].forEach(function(s){setTimeout(async function(){await cargarMailsPend();try{tickets=(await getListItems(LIST_TICKETS)).map(mapTicket);renderTickets();}catch(e){}},s*1000);});}
   catch(e){showToast('No se pudo pasar a ticket: '+e.message,true);}
 }
-// ─── CORREOS DEL TEMA (hilo del mail + búsqueda a pedido) ──────────────────
+// ─── DWIGHT: el asistente IA del punteo y los follow-ups ────────────────────
+const DWIGHT_SVG='<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="20" r="20" fill="#7C3AED"/><path d="M20 11V7" stroke="#EDE9FE" stroke-width="1.6"/><path d="M20 7c-1.6-1.8-3.6-2-4.4-1.4M20 7c1.2-2 3.4-2.6 4.4-1.8" stroke="#22C55E" stroke-width="1.4" fill="none" stroke-linecap="round"/><circle cx="20" cy="8.6" r="2.4" fill="#BE185D"/><rect x="9" y="11" width="22" height="19" rx="7" fill="#EDE9FE"/><rect x="11.5" y="16" width="7" height="5.4" rx="1.4" fill="#fff" stroke="#1F2937" stroke-width="1.4"/><rect x="21.5" y="16" width="7" height="5.4" rx="1.4" fill="#fff" stroke="#1F2937" stroke-width="1.4"/><path d="M18.5 18.4h3" stroke="#1F2937" stroke-width="1.4"/><circle cx="15" cy="18.8" r="1.1" fill="#1F2937"/><circle cx="25" cy="18.8" r="1.1" fill="#1F2937"/><path d="M16 25.2c2.4 1.6 5.6 1.6 8 0" stroke="#7C3AED" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M17 30h6l-3 6z" fill="#1F2937"/></svg>';
+function dwightAv(px){px=px||18;return '<span title="Dwight, el asistente de Legal" style="display:inline-block;width:'+px+'px;height:'+px+'px;vertical-align:middle;margin-right:4px;line-height:0">'+DWIGHT_SVG.replace('<svg ','<svg width="'+px+'" height="'+px+'" ')+'</span>';}// ─── CORREOS DEL TEMA (hilo del mail + búsqueda a pedido) ──────────────────
 function parseCorreos(s){try{var o=JSON.parse(s||'');return o&&typeof o==='object'?o:null;}catch(e){return null;}}
 function correosHTML(t){
   var o=parseCorreos(t.correosRaw), it=((o&&o.items)||[]).slice(), esA=currentUser&&currentUser.perfil==='Admin'&&!SIMULA&&!VER_COMO, st=t.buscarCorreos||'';
