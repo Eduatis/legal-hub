@@ -1450,7 +1450,7 @@ function mantenerSesion(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261130-8';
+var HUB_BUILD='20261201-1';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -4006,7 +4006,7 @@ function escUrl(s){s=String(s==null?'':s).trim();return (/^[a-z][a-z0-9+.\-]*:/i
 // Los campos de texto de Tickets los escribe cualquier solicitante: se guardan ya escapados para mostrar; *Raw = texto original (para mails)
 function mapTicket(item){var f=item.fields;return{id:item.id,num:escHtml(f.NumTicket||ticketNumFromId(item.id,f.FechaRecibido)),remitente:escHtml(f.Remitente),remitenteRaw:f.Remitente||'',email:(f.EmailRemitente||'').toLowerCase(),asunto:escHtml(f.Asunto),asuntoRaw:f.Asunto||'',resp:f.Responsable||'',cuerpo:escHtml(f.Cuerpo),cuerpoRaw:f.Cuerpo||'',fecha:f.FechaRecibido?f.FechaRecibido.split('T')[0]:'',estado:(f.Estado==='Resuelto'?'Resuelto':'En curso'),link:f.LinkMail||'',cat:escHtml(f.Categoria),catRaw:f.Categoria||'',sitio:escHtml(f.CodigoSitio),sitioRaw:f.CodigoSitio||'',deadline:f.Deadline?f.Deadline.split('T')[0]:'',bloq:escHtml(f.BloqQuien),bloqQuienRaw:f.BloqQuien||'',respuesta:escHtml(f.Respuesta),respuestaRaw:f.Respuesta||'',urgencia:escHtml(f.Urgencia),urgenciaRaw:f.Urgencia||'',cierre:f.FechaCierre?f.FechaCierre.split('T')[0]:'',
   // Timeline: creado → tomado por Legal → primera devolución → cerrado (fechas completas)
-  creadoTs:f.FechaRecibido||'',tomadoTs:f.FechaTomado||'',tomadoPor:escHtml(f.TomadoPor),respTs:f.FechaRespuesta||'',cierreTs:f.FechaCierre||'',esProyecto:!!f.EsProyecto,hitos:parseHitos(f.Hitos),pais:f.Pais||'',venc:f.VencimientoReal?f.VencimientoReal.split('T')[0]:'',vencMotivo:f.MotivoVencimiento||'',vencImpacto:f.ImpactoVencimiento||'',esperaDesde:f.EsperaDesde||'',esperaDe:f.EsperaDe||'',diasEspera:f.DiasEspera||0,pmRaw:!!f.ParaManagement,pmFecha:f.ParaManagementFecha||'',pm:pmVigente(!!f.ParaManagement,f.ParaManagementFecha),nov:f.Novedad||'',prox:f.ProximoPaso||'',dec:f.DecisionRequerida||'',esperaTipo:f.EsperaTipo||'',cierreAuto:f.CierreAuto||'',reabiertoTs:f.FechaReapertura||'',cierreSolPor:f.CierreSolicitadoPor||'',cierreSolTs:f.CierreSolicitadoTs||'',cierreSolCom:f.CierreSolicitadoComent||'',planVac:f.PlanVacaciones||'',delegadoDe:f.DelegadoDe||'',delegadoTs:f.DelegadoTs||'',notaDeleg:f.NotaDelegacion||''};}
+  creadoTs:f.FechaRecibido||'',tomadoTs:f.FechaTomado||'',tomadoPor:escHtml(f.TomadoPor),respTs:f.FechaRespuesta||'',cierreTs:f.FechaCierre||'',esProyecto:!!f.EsProyecto,hitos:parseHitos(f.Hitos),pais:f.Pais||'',venc:f.VencimientoReal?f.VencimientoReal.split('T')[0]:'',vencMotivo:f.MotivoVencimiento||'',vencImpacto:f.ImpactoVencimiento||'',esperaDesde:f.EsperaDesde||'',esperaDe:f.EsperaDe||'',diasEspera:f.DiasEspera||0,pmRaw:!!f.ParaManagement,pmFecha:f.ParaManagementFecha||'',pm:pmVigente(!!f.ParaManagement,f.ParaManagementFecha),nov:f.Novedad||'',prox:f.ProximoPaso||'',dec:f.DecisionRequerida||'',esperaTipo:f.EsperaTipo||'',cierreAuto:f.CierreAuto||'',reabiertoTs:f.FechaReapertura||'',cierreSolPor:f.CierreSolicitadoPor||'',cierreSolTs:f.CierreSolicitadoTs||'',cierreSolCom:f.CierreSolicitadoComent||'',planVac:f.PlanVacaciones||'',delegadoDe:f.DelegadoDe||'',delegadoTs:f.DelegadoTs||'',notaDeleg:f.NotaDelegacion||'',correosRaw:f.Correos||'',buscarCorreos:f.BuscarCorreos||'',claveCorreos:f.CorreosBusqueda||''};}
 
 // ─── TICKETS: prioridad, orden y timeline ───────────────────────────────────
 var PRIO_RANK={'Crítica':4,'Alta':3,'Media':2,'Baja':1};
@@ -5607,6 +5607,7 @@ function gestionarTicket(id){
   // Timeline + botón "Tomar ticket" si Legal todavía no lo tomó
   header.insertAdjacentHTML('beforeend',bannerPedidoCierre(t));
   if(currentUser.perfil==='Admin'&&!SIMULA&&!VER_COMO&&t.resp&&t.resp!==currentUser.ini&&t.estado!=='Resuelto')header.insertAdjacentHTML('beforeend','<div style="margin-top:8px"><button class="btns" style="font-size:12px;border-color:#7C3AED;color:#7C3AED" data-tid="'+t.id+'" onclick="pedirEstadoTicket(this.dataset.tid)">🤖 Pedir estado a '+escHtml(vacNombre(t.resp))+'</button></div>');
+  header.insertAdjacentHTML('beforeend','<div id="tk-correos" data-tid="'+t.id+'">'+correosHTML(t)+'</div>');seguirBusquedaCorreos(t);
   if(t.delegadoDe&&t.estado!=='Resuelto')header.insertAdjacentHTML('beforeend','<div style="margin-top:8px;padding:10px 12px;border-radius:var(--rs);background:var(--bl-bg);color:var(--bl);font-size:12px">🏖️ '+(String(t.planVac).split('|')[0]==='urgente'?'Llegó como <b>urgente</b> porque '+escHtml(vacNombre(t.delegadoDe))+' está de vacaciones':'Te lo delegó <b>'+escHtml(vacNombre(t.delegadoDe))+'</b>'+(t.delegadoTs?' el '+fmtDateTime(t.delegadoTs):''))+(t.notaDeleg?'<div style="margin-top:4px;color:var(--tx)">“'+escHtml(t.notaDeleg)+'”</div><div style="font-size:10px;color:var(--tx3);margin-top:2px">🔒 Comentario interno, el solicitante no lo ve</div>':'')+'</div>');
   document.getElementById('tk-timeline').innerHTML=ticketTimeline(t,false)
     +(!t.tomadoTs&&t.estado!=='Resuelto'?'<button type="button" class="btnp" style="width:100%;margin-top:10px" data-tid="'+t.id+'" onclick="tomarTicket(this.dataset.tid)">🙋 Tomar ticket</button>':'');
@@ -7109,8 +7110,10 @@ var MAILS_PEND=null, MAILS_PEND_TODOS=false;
 async function cargarMailsPend(){
   if(!currentUser||currentUser.perfil!=='Admin'||SIMULA||VER_COMO){MAILS_PEND=null;return;}
   try{
-    MAILS_PEND=(await getListItems(LIST_MAILSPEND)).map(function(i){var f=i.fields||{};return {id:i.id,asunto:f.Title||'(sin asunto)',de:f.Remitente||'',recibido:f.Recibido||'',mid:f.MensajeId||'',vista:f.Vista||'',estado:f.Estado||''};})
-      .filter(function(m){return m.estado==='pendiente';}).sort(function(a,b){return a.recibido<b.recibido?-1:1;});
+    MAILS_PEND=(await getListItems(LIST_MAILSPEND)).map(function(i){var f=i.fields||{};return {id:i.id,asunto:f.Title||'(sin asunto)',de:f.Remitente||'',recibido:f.Recibido||'',mid:f.MensajeId||'',vista:f.Vista||'',estado:f.Estado||'',vip:f.Origen==='vip'};})
+      // Los de management (sin bandera) se muestran una semana; los marcados con bandera, hasta que se saque la bandera
+      .filter(function(m){return (m.estado==='pendiente'||m.estado==='a_ticket')&&!(m.vip&&m.recibido&&(Date.now()-new Date(m.recibido))>7*864e5);})
+      .sort(function(a,b){return a.recibido<b.recibido?-1:1;});
   }catch(e){MAILS_PEND=null;}
   try{renderAvisosLegal();}catch(e){}
 }
@@ -7120,19 +7123,76 @@ async function mailListo(id){
   try{await updateListItem(LIST_MAILSPEND,id,{Estado:'listo',FechaListo:new Date().toISOString()});MAILS_PEND=MAILS_PEND.filter(function(x){return x!==m;});renderAvisosLegal();showToast('✓ Listo · si todavía tiene la bandera, podés sacársela en Outlook');}
   catch(e){showToast('No se pudo marcar: '+e.message,true);}
 }
+// Pasar un mail de la tarjeta a ticket: el flujo "Mail a ticket desde el Hub" lo crea a cargo de Eduardo y la IA lo completa
+async function mailATicket(id){
+  var m=(MAILS_PEND||[]).filter(function(x){return String(x.id)===String(id);})[0];if(!m)return;
+  try{await updateListItem(LIST_MAILSPEND,id,{Estado:'a_ticket'});m.estado='a_ticket';renderAvisosLegal();
+    showToast('🎫 Creando el ticket… aparece en 1 o 2 minutos. Al remitente no se le manda nada.');
+    [90,180,300].forEach(function(s){setTimeout(async function(){await cargarMailsPend();try{tickets=(await getListItems(LIST_TICKETS)).map(mapTicket);renderTickets();}catch(e){}},s*1000);});}
+  catch(e){showToast('No se pudo pasar a ticket: '+e.message,true);}
+}
+// ─── CORREOS DEL TEMA (hilo del mail + búsqueda a pedido) ──────────────────
+function parseCorreos(s){try{var o=JSON.parse(s||'');return o&&typeof o==='object'?o:null;}catch(e){return null;}}
+function correosHTML(t){
+  var o=parseCorreos(t.correosRaw), it=((o&&o.items)||[]).slice(), esA=currentUser&&currentUser.perfil==='Admin'&&!SIMULA&&!VER_COMO, st=t.buscarCorreos||'';
+  if(!it.length&&!esA)return '';
+  var buscando=st==='pedido'||st==='buscando';
+  it.sort(function(a,b){return String(a.fecha)<String(b.fecha)?-1:1;});
+  var fila=function(c){
+    return '<div style="display:flex;gap:8px;align-items:baseline;padding:4px 0;border-bottom:1px solid var(--brd);font-size:12px">'
+      +'<span style="color:var(--tx3);white-space:nowrap">'+escHtml(c.fecha?fechaCorta(c.fecha):'')+'</span>'
+      +'<span style="flex:1;min-width:0"><b>'+escHtml(String(c.de||'').split('@')[0])+'</b> · '+escHtml(c.asunto||'(sin asunto)')+(c.linea?'<div style="color:var(--tx2);font-size:11px">'+escHtml(c.linea)+'</div>':'')+'</span>'
+      +(esA&&c.id?'<a href="'+escUrl('https://outlook.office.com/mail/deeplink/read/'+encodeURIComponent(c.id))+'" target="_blank" rel="noopener" style="font-size:11px;color:var(--bl);white-space:nowrap;text-decoration:none">Abrir ↗</a>':'')+'</div>';};
+  var ult=it.slice(-5), viejos=it.slice(0,-5);
+  var h='<div style="margin-top:10px;padding:10px 12px;border:1px solid var(--brd);border-radius:var(--rs);background:var(--surf2)">'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:12px">📧 Correos del tema'+(it.length?' ('+it.length+')':'')+'</b>'
+    +(esA?(buscando?'<span style="font-size:11px;color:var(--tx3)">⏳ Buscando… lo hace el asistente de tu PC</span>'
+      :'<button type="button" class="btns" style="font-size:11px;padding:2px 8px" data-tid="'+t.id+'" onclick="buscarCorreos(this.dataset.tid)">🔎 Buscar correos relacionados</button>'):'')+'</div>';
+  if(st==='error'&&esA)h+='<div style="font-size:11px;color:var(--rd-tx);margin-top:4px">La última búsqueda no terminó (¿la PC estaba apagada?). Probá de nuevo.</div>';
+  if(o&&o.resumen)h+='<div style="font-size:12px;line-height:1.5;margin-top:6px;white-space:pre-wrap">🤖 '+escHtml(o.resumen)+'</div>';
+  if(viejos.length)h+='<details style="margin-top:6px"><summary style="font-size:11px;color:var(--bl);cursor:pointer">Ver '+viejos.length+' anteriores</summary>'+viejos.map(fila).join('')+'</details>';
+  h+='<div style="margin-top:4px">'+ult.map(fila).join('')+'</div>';
+  if(!it.length)h+='<div style="font-size:11px;color:var(--tx3);margin-top:4px">Todavía no hay correos vinculados. Las respuestas al mail original se suman solas; para buscar otros, usá el botón.</div>';
+  return h+'</div>';
+}
+async function buscarCorreos(id){
+  var t=tickets.find(function(x){return x.id===id;});if(!t)return;
+  var sug=t.claveCorreos||[t.sitioRaw,String(t.asuntoRaw||'').replace(/#ticketlegal|^(re|rv|fw|fwd|res)\s*:\s*/ig,'').trim()].filter(Boolean).join(' ');
+  var q=prompt('🔎 ¿Con qué palabras busco en tu casilla? (recibidos, enviados y archivo)\n\nTip: código de sitio, nombre de la contraparte o una palabra clave del asunto. La IA después elige solo los que son de este tema.',sug);
+  if(q===null)return;q=String(q).trim().slice(0,250);if(!q)return;
+  try{await updateListItem(LIST_TICKETS,id,{BuscarCorreos:'pedido',CorreosBusqueda:q});t.buscarCorreos='pedido';t.claveCorreos=q;
+    var c=document.getElementById('tk-correos');if(c&&c.dataset.tid===String(id))c.innerHTML=correosHTML(t);
+    showToast('🔎 Buscando… el resultado aparece acá en unos minutos');seguirBusquedaCorreos(t);}
+  catch(e){showToast('No se pudo pedir la búsqueda: '+e.message,true);}
+}
+var CORR_TIMER=null;
+function seguirBusquedaCorreos(t){
+  clearTimeout(CORR_TIMER);
+  if(t.buscarCorreos!=='pedido'&&t.buscarCorreos!=='buscando')return;
+  CORR_TIMER=setTimeout(async function(){
+    var c=document.getElementById('tk-correos');if(!c||c.dataset.tid!==String(t.id)||!document.getElementById('form-ticket').classList.contains('open'))return;
+    try{var site=await getSiteId();var r=await graphFetch('https://graph.microsoft.com/v1.0/sites/'+site+'/lists/'+LIST_TICKETS+'/items/'+t.id+'?$expand=fields');
+      if(r.ok){var n=mapTicket(await r.json());t.correosRaw=n.correosRaw;t.buscarCorreos=n.buscarCorreos;t.claveCorreos=n.claveCorreos;t.respuestaRaw=n.respuestaRaw;t.respuesta=n.respuesta;
+        c.innerHTML=correosHTML(t);if(t.buscarCorreos==='listo'){var o=parseCorreos(t.correosRaw);showToast('📧 Listo: '+(((o&&o.items)||[]).length)+' correos vinculados');}}}catch(e){}
+    seguirBusquedaCorreos(t);
+  },20000);
+}
 function mailsPendHTML(){
   if(!MAILS_PEND||!MAILS_PEND.length||SIMULA||VER_COMO||currentUser.perfil!=='Admin')return '';
   var ms=MAILS_PEND, max=MAILS_PEND_TODOS?ms.length:5, viejos=ms.filter(function(m){return m.recibido&&(Date.now()-new Date(m.recibido))>3*864e5;}).length;
   var filas=ms.slice(0,max).map(function(m){
     var dias=m.recibido?Math.floor((Date.now()-new Date(m.recibido))/864e5):0;
     return '<div style="display:flex;gap:10px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--brd);font-size:13px">'
-      +'<a href="'+escUrl(linkMail(m))+'" target="_blank" rel="noopener" title="'+escHtml(m.vista)+'" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tx);text-decoration:none"><b>'+escHtml(m.asunto)+'</b> <span style="color:var(--tx3)">· '+escHtml(m.de)+'</span></a>'
+      +'<a href="'+escUrl(linkMail(m))+'" target="_blank" rel="noopener" title="'+escHtml(m.vista)+'" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tx);text-decoration:none">'+(m.vip?'<span title="Management: aparece solo, sin bandera" style="font-size:10px;font-weight:700;color:#B45309;background:#FEF3C7;border-radius:8px;padding:1px 6px;margin-right:4px">⭐ Mgmt</span>':'')+'<b>'+escHtml(m.asunto)+'</b> <span style="color:var(--tx3)">· '+escHtml(m.de)+'</span></a>'
       +'<span style="font-size:11px;white-space:nowrap;'+(dias>3?'color:var(--rd-tx);font-weight:600':'color:var(--tx3)')+'">'+(dias===0?'hoy':dias===1?'ayer':'hace '+dias+' días')+'</span>'
       +'<a href="'+escUrl(linkMail(m))+'" target="_blank" rel="noopener" style="font-size:12px;color:var(--bl);font-weight:600;white-space:nowrap;text-decoration:none">Abrir ↗</a>'
-      +'<button class="btns" style="font-size:11px;padding:2px 8px" data-id="'+m.id+'" onclick="mailListo(this.dataset.id)" title="Ya lo respondí">✓ Listo</button></div>';}).join('');
+      +(m.estado==='a_ticket'
+        ?'<span style="font-size:11px;color:var(--tx3);white-space:nowrap" title="Se crea en 1 o 2 minutos; la IA lo completa enseguida si tu PC está prendida">⏳ creando ticket…</span>'
+        :'<button class="btns" style="font-size:11px;padding:2px 8px;border-color:#7C3AED;color:#7C3AED" data-id="'+m.id+'" onclick="mailATicket(this.dataset.id)" title="Crea un ticket a tu cargo con este mail; la IA completa resumen, qué se pide, fecha, país y prioridad. No se le responde nada al remitente.">🎫 Ticket</button>'
+         +'<button class="btns" style="font-size:11px;padding:2px 8px" data-id="'+m.id+'" onclick="mailListo(this.dataset.id)" title="'+(m.vip?'Sacarlo de la lista':'Ya lo respondí')+'">✓ Listo</button>')+'</div>';}).join('');
   return '<div class="card" style="margin-bottom:14px;border-left:4px solid #0369A1;padding:12px 16px">'
     +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><div style="font-weight:600;font-size:14px">📌 Mails para responder ('+ms.length+')'+(viejos?' <span style="font-size:12px;color:var(--rd-tx);font-weight:600">· '+viejos+' con más de 3 días</span>':'')+'</div>'
-    +'<span style="font-size:11px;color:var(--tx3)">Marcalos con 🚩 en Outlook y aparecen acá (cada 15 min)</span></div>'
+    +'<span style="font-size:11px;color:var(--tx3)">Marcalos con 🚩 en Outlook y aparecen acá (cada 15 min). Los de management ⭐ aparecen solos.</span></div>'
     +filas+(ms.length>5?'<div style="padding:6px 8px;font-size:12px"><a href="#" onclick="MAILS_PEND_TODOS=!MAILS_PEND_TODOS;renderAvisosLegal();return false">'+(MAILS_PEND_TODOS?'Ver menos':'Ver los '+ms.length)+'</a></div>':'')+'</div>';
 }
 // ─── TICKETS NUEVOS DESDE LA ÚLTIMA VEZ ─────────────────────────────────────
