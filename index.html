@@ -1450,7 +1450,7 @@ function mantenerSesion(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261201-3';
+var HUB_BUILD='20261209-1';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -2970,7 +2970,7 @@ function listaPunteo(sem){
 async function renderPunteo(){
   var el=document.getElementById('punteo');if(!el)return;
   if(!PUN.rows)el.innerHTML='<div class="card"><div class="empty">Cargando punteo…</div></div>';
-  await cargarPunteo();
+  await cargarPunteo();await cargarMinutas();
   var actual=semanaActualPunteo();
   if(!PUN.sem)PUN.sem=actual;
   var sem=PUN.sem, esActual=sem===actual, lista=listaPunteo(sem);PUN.lista=lista;
@@ -2983,11 +2983,11 @@ async function renderPunteo(){
     +'<div><div style="font-size:18px;font-weight:700;color:var(--bl)">Punteo semana '+escHtml(sem.split('-S')[1]||sem)+(esActual?' <span style="font-size:12px;font-weight:400;color:var(--tx3)">'+rangoTxt(lunes)+' · en curso</span>':'')+'</div>'
     +'<div style="font-size:12px;color:var(--tx2);margin-top:2px">Repasá los tickets abiertos uno por uno: ¿avanzó o no? Cada semana arranca desde lo que quedó la anterior.</div></div>'
     +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select class="fsel" onchange="PUN.sem=this.value;renderPunteo()">'+semanas.map(function(s){return '<option value="'+escHtml(s)+'"'+(s===sem?' selected':'')+'>Semana '+escHtml(s.split('-S')[1]||s)+' · '+escHtml(s.split('-S')[0])+(s===actual?' (actual)':'')+'</option>';}).join('')+'</select>'
-    +(esActual?'<button class="btnp" style="background:#7C3AED;border-color:#7C3AED" onclick="abrirPuntaIA()">'+dwightAv(18)+'Punteo con Dwight</button>':'')+(currentUser.perfil==='Admin'&&!SIMULA&&!VER_COMO?'<button class="btns" style="border-color:#7C3AED;color:#7C3AED" onclick="pedirRepaso()">📣 Pedir repaso</button>':'')+(esActual&&lista.length?'<button class="btns" onclick="abrirPunteo()">'+(hechos?'▶ Seguir punteo manual':'▶ Punteo manual')+'</button>':'')+'</div></div>'
+    +(esActual?'<button class="btnp" style="background:#7C3AED;border-color:#7C3AED" onclick="abrirPuntaIA()">'+dwightAv(18)+'Punteo con Dwight</button>':'')+(currentUser.perfil==='Admin'&&!SIMULA&&!VER_COMO?'<button class="btns" style="border-color:#7C3AED;color:#7C3AED" onclick="pedirRepaso()">📣 Pedir repaso</button>':'')+(esActual&&lista.length?'<button class="btns" onclick="abrirPunteo()">'+(hechos?'▶ Seguir punteo manual':'▶ Punteo manual')+'</button>':'')+(currentUser.perfil==='Admin'&&!SIMULA&&!VER_COMO&&hechos?'<button class="btnp" style="background:#7C3AED;border-color:#7C3AED" onclick="armarMinuta()">🏁 '+(minutaDe(sem)?'Rehacer minuta':'Cerrar punteo y armar minuta')+'</button>':'')+'</div></div>'
     +'<div style="height:8px;background:var(--surf2);border-radius:6px;margin:14px 0 8px;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:var(--gr-tx)"></div></div>'
     +'<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px"><span><b>'+hechos+'/'+lista.length+'</b> punteados</span><span style="color:var(--gr-tx)">✅ '+cuenta['Avanzó']+' avanzaron</span><span style="color:var(--am-tx)">⏸ '+cuenta['Sin avance']+' sin avance</span><span>🔒 '+cuenta['Cerrado']+' cerrados</span>'+(pend?'<span style="color:var(--tx3)">⏳ '+pend+' pendientes</span>':'')+(rojos?'<span style="color:var(--rd-tx);font-weight:600">🔴 '+rojos+' con 2+ semanas sin avance</span>':'')+'</div>'
     +(PUN.ok?'':'<div style="font-size:12px;color:var(--rd-tx);margin-top:8px">No se pudo leer la lista Punteo_Tickets de SharePoint.</div>')
-    +filtrosPunteoHTML(sem)+'</div>';
+    +filtrosPunteoHTML(sem)+'</div>'+minutaCardHTML(sem);
   if(!lista.length){el.innerHTML=h+'<div class="card"><div class="empty">'+(PUN.filtro?'No hay tickets en este grupo. Tocá otro filtro arriba.':esActual?'No hay tickets abiertos para puntear 🎉':'Esa semana no tiene punteo guardado.')+'</div></div>';return;}
   var gAnt=null;
   h+='<div class="card" style="padding:0;overflow:hidden"><div class="dwrap"><table class="dtable"><thead><tr><th>Ticket</th><th>Resp.</th><th>Semana anterior</th><th>Esta semana</th></tr></thead><tbody>'
@@ -3014,7 +3014,7 @@ function filaPunteoHTML(t,i,r,p,racha,esActual){
   {
       var celda=function(x){if(!x)return '<span style="color:var(--tx3)">—</span>';var u=PUN_UI[x.res]||{icon:'',col:'var(--tx2)'};return '<span style="color:'+u.col+';font-weight:600">'+u.icon+' '+escHtml(x.res)+'</span>'+(x.nota?'<div style="font-size:11px;color:var(--tx2);white-space:pre-wrap">'+escHtml(x.nota.length>120?x.nota.substring(0,120)+'…':x.nota)+'</div>':'');};
       return '<tr'+(esActual?' style="cursor:pointer" onclick="abrirPunteo('+i+')"':'')+(racha>=2?' title="'+racha+' semanas seguidas sin avance"':'')+'>'
-        +'<td style="max-width:340px">'+(racha>=2?'<span style="color:var(--rd-tx);font-weight:700">🔴 </span>':'')+(t.esProyecto?'<span class="badge" style="background:var(--bl-bg);color:var(--bl)">🧩 Complejo</span> ':'')+'<span class="mono" style="font-size:10px">'+t.num+'</span> '+t.asunto
+        +'<td style="max-width:340px">'+(racha>=2?'<span style="color:var(--rd-tx);font-weight:700">🔴 </span>':'')+(t.esProyecto?'<span class="badge" style="background:var(--bl-bg);color:var(--bl)">🧩 Complejo</span> ':'')+(t.pm?'<span title="Para la reunión de management">📊 </span>':'')+'<span class="mono" style="font-size:10px">'+t.num+'</span> '+t.asunto
           +(p?'':'<span class="badge" style="background:var(--bl-bg);color:var(--bl);margin-left:4px">nuevo</span>')+(t.estado==='Resuelto'?' <span class="badge">cerrado</span>':'')+'</td>'
         +'<td>'+escHtml(rpNombre(t.resp))+'</td><td style="max-width:220px">'+celda(p)+'</td><td style="max-width:220px">'+(r?celda(r):(esActual?'<span style="color:var(--tx3)">⏳ pendiente</span>':'—'))+'</td></tr>';
   }
@@ -3050,8 +3050,11 @@ function pintarPunteo(){
     +(t.esProyecto?pipelineHTML(t.hitos||[],true):'')
     +(ultResp?'<div style="font-size:12px;margin-top:10px;padding:8px 10px;background:var(--gr-bg);color:var(--gr-tx);border-radius:var(--rs);white-space:pre-wrap">💬 Última respuesta: '+escHtml(ultResp.length>300?ultResp.substring(0,300)+'…':ultResp)+'</div>':'')
     +'<div style="margin-top:12px;padding:10px 12px;border-radius:var(--rs);background:var(--surf2);font-size:13px"><b>Semana anterior:</b> '+(p?'<span style="color:'+(PUN_UI[p.res]||{}).col+'">'+((PUN_UI[p.res]||{}).icon||'')+' '+escHtml(p.res)+'</span>'+(p.nota?' — '+escHtml(p.nota):''):'<span style="color:var(--tx3)">primer punteo de este ticket</span>')
-      +(rachaPrev>=1?'<div style="color:'+(rachaPrev>=2?'var(--rd-tx)':'var(--am-tx)')+';font-weight:600;margin-top:4px">'+(rachaPrev>=2?'🔴 ':'')+rachaPrev+(rachaPrev===1?' semana':' semanas seguidas')+' sin avance</div>':'')+'</div>'
-    +'<div class="field" style="margin-top:12px"><label>Nota de esta semana <span style="color:var(--tx3);font-weight:400">(qué pasó / qué falta)</span></label><textarea id="punteo-nota" style="min-height:70px">'+escHtml(r?r.nota:'')+'</textarea></div>'
+      +(rachaPrev>=1?'<div style="color:'+(rachaPrev>=2?'var(--rd-tx)':'var(--am-tx)')+';font-weight:600;margin-top:4px">'+(rachaPrev>=2?'🔴 ':'')+rachaPrev+(rachaPrev===1?' semana':' semanas seguidas')+' sin avance</div>':'')
+      +(function(){var c=compromisoAnterior(t.id,PUN.sem);return c?'<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--brd)">📌 <b>Compromiso de la minuta '+escHtml(c.sem.split('-S')[1]||c.sem)+':</b> '+escHtml(c.txt)+(c.quien?' — '+escHtml(c.quien):'')+(c.fecha?' · para el '+fmtDate(c.fecha):'')+' <span style="color:var(--tx3)">¿se cumplió?</span></div>':'';})()+'</div>'
+    +'<div class="field" style="margin-top:12px"><label>Nota de esta semana <span style="color:var(--tx3);font-weight:400">(qué pasó / qué falta — queda en el historial del ticket)</span></label><textarea id="punteo-nota" style="min-height:70px">'+escHtml(r?r.nota:'')+'</textarea></div>'
+    +'<div class="field"><label>Próximo paso <span style="color:var(--tx3);font-weight:400">(qué sigue, quién y para cuándo — se guarda en el ticket)</span></label><input id="punteo-prox" value="'+escHtml(t.prox||'')+'" placeholder="Ej: Camila manda la adenda al propietario el jueves"></div>'
+    +(currentUser.perfil==='Admin'&&!SIMULA&&!VER_COMO?'<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:-4px 0 10px;cursor:pointer"><input type="checkbox" style="width:auto" '+(t.pm?'checked':'')+' data-tid="'+t.id+'" onchange="marcarPMPunteo(this.dataset.tid,this.checked)"> 📊 <b>Llevar a la reunión de management</b> <span style="color:var(--tx3)">(aparece en el Modo reunión)</span></label>':'')
     +(r?'<div style="font-size:12px;margin-bottom:8px;color:'+(PUN_UI[r.res]||{}).col+'">Ya punteado esta semana: '+((PUN_UI[r.res]||{}).icon||'')+' '+escHtml(r.res)+' — podés cambiarlo.</div>':'')
     +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
       +'<button class="btnp" style="flex:1;background:var(--gr-tx);border-color:var(--gr-tx)" onclick="guardarPunteo(\'Avanzó\')">✅ Avanzó</button>'
@@ -3066,9 +3069,17 @@ async function guardarPunteo(res){
   var t=PUN.lista[PUN.i];if(!t)return;
   var nota=document.getElementById('punteo-nota').value.trim();
   if(res==='Cerrado'&&!confirm('¿Cerrar el ticket '+String(t.num).replace(/&[a-z#0-9]+;/g,'')+' como Resuelto?'))return;
-  var r=punteoDe(t.id,PUN.sem);
+  var r=punteoDe(t.id,PUN.sem), notaAntes=r?r.nota:'', resAntes=r?r.res:'';
+  var proxEl=document.getElementById('punteo-prox'), prox=proxEl?proxEl.value.trim():(t.prox||'');
   var fields={Title:PUN.sem+' · '+String(t.num).replace(/&[a-z#0-9]+;/g,''),Semana:PUN.sem,TicketId:String(t.id),Resultado:res,Nota:nota,Por:currentUser.ini};
   try{
+    // La nota y el próximo paso también quedan en el ticket (historial + Novedad / Próximo paso)
+    if(res!=='Cerrado'){
+      var ft={};
+      if(nota&&(nota!==notaAntes||res!==resAntes)){ft.Respuesta=(t.respuestaRaw?t.respuestaRaw+'\n\n':'')+selloAhora()+' 📋 Punteo S'+(PUN.sem.split('-S')[1]||'')+' ('+(res==='Avanzó'?'✅ avanzó':'⏸ sin avance')+'): '+nota;if(res==='Avanzó')ft.Novedad=nota;}
+      if(prox!==(t.prox||''))ft.ProximoPaso=prox;
+      if(Object.keys(ft).length){await updateListItem(LIST_TICKETS,t.id,ft);if(ft.Respuesta)t.respuestaRaw=ft.Respuesta;if(ft.Novedad)t.nov=ft.Novedad;if(ft.ProximoPaso!=null)t.prox=ft.ProximoPaso;}
+    }
     if(r){await updateListItem(LIST_PUNTEO,r.id,fields);r.res=res;r.nota=nota;r.por=currentUser.ini;}
     else{var c=await createListItem(LIST_PUNTEO,fields);PUN.rows.push({id:c.id,sem:PUN.sem,tid:String(t.id),res:res,nota:nota,por:currentUser.ini});}
     if(res==='Cerrado'){
@@ -3088,7 +3099,144 @@ function finPunteo(){
   c.innerHTML='<div style="font-size:22px;font-weight:700;color:var(--gr-tx);margin-bottom:10px">✅ Punteo de la semana completo</div>'
     +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">'+[['✅',cnt['Avanzó'],'avanzaron','var(--gr-tx)'],['⏸',cnt['Sin avance'],'sin avance','var(--am-tx)'],['🔒',cnt['Cerrado'],'cerrados','var(--tx2)']].map(function(k){return '<div style="flex:1;min-width:120px;border:1px solid var(--brd);border-radius:10px;padding:10px 14px"><div style="font-size:28px;font-weight:700;color:'+k[3]+'">'+k[0]+' '+k[1]+'</div><div style="font-size:12px;color:var(--tx2)">'+k[2]+'</div></div>';}).join('')+'</div>'
     +(rojos.length?'<div style="font-size:13px;font-weight:600;color:var(--rd-tx);margin-bottom:6px">🔴 Llevan 2 semanas o más sin avance:</div>'+rojos.map(function(t){return '<div style="font-size:13px;margin-bottom:3px">· <span class="mono" style="font-size:10px">'+t.num+'</span> '+t.asunto+' — '+escHtml(rpNombre(t.resp))+'</div>';}).join(''):'<div style="font-size:13px;color:var(--gr-tx)">Ningún ticket lleva 2 semanas o más sin avance.</div>')
-    +'<button class="btnp" style="width:100%;margin-top:16px" onclick="cerrarPunteo()">Listo</button>';
+    +(currentUser.perfil==='Admin'&&!SIMULA&&!VER_COMO?'<button class="btnp" style="width:100%;margin-top:16px;background:#7C3AED;border-color:#7C3AED" onclick="cerrarPunteo();armarMinuta()">'+dwightAv(18)+'🏁 Cerrar punteo: resumen por ticket y minuta</button>':'')
+    +'<button class="btns" style="width:100%;margin-top:8px" onclick="cerrarPunteo()">Listo</button>';
+}
+
+// ─── MINUTA DEL PUNTEO (cierre semanal con Dwight) ──────────────────────────
+// Al terminar el punteo, Dwight lee resultados + notas + compromisos de la minuta anterior y propone:
+// resumen y próximo paso por ticket, acuerdos y temas para management. Eduardo revisa, se actualizan los
+// tickets y la minuta queda en la lista Minutas_Punteo (solo Legal); el flujo "Minuta del punteo" la manda por mail.
+const LIST_MINUTAS='Minutas_Punteo';
+var MIN={rows:null,suf:'',items:[],res:null,timer:null,sem:''};
+async function cargarMinutas(forzar){
+  if(MIN.rows&&!forzar)return;
+  try{MIN.rows=(await getListItems(LIST_MINUTAS)).map(function(i){var f=i.fields||{},d=null;try{d=JSON.parse(f.Datos||'null');}catch(e){}
+    return {id:String(i.id),sem:f.Semana||'',estado:f.Estado||'',titular:f.Titular||'',html:f.MinutaHTML||'',datos:d,para:f.Para||'',env:f.EnviadaTs||'',por:f.Por||''};});}
+  catch(e){MIN.rows=[];console.warn('Minutas:',e.message);}
+}
+function minutaDe(sem){return (MIN.rows||[]).filter(function(m){return m.sem===sem;}).sort(function(a,b){return Number(b.id)-Number(a.id);})[0]||null;}
+// Lo último que se comprometió para el ticket en una minuta de una semana anterior
+function compromisoAnterior(tid,sem){
+  var ms=(MIN.rows||[]).filter(function(m){return m.sem<sem&&m.datos&&m.datos.items;}).sort(function(a,b){return a.sem<b.sem?1:a.sem>b.sem?-1:Number(b.id)-Number(a.id);});
+  for(var i=0;i<ms.length;i++){var it=ms[i].datos.items.filter(function(x){return String(x.tid)===String(tid);})[0];if(it&&it.proximo_paso)return {sem:ms[i].sem,txt:it.proximo_paso,quien:it.quien||'',fecha:it.fecha||''};}
+  return null;
+}
+async function marcarPMPunteo(tid,on){
+  var t=tickets.find(function(x){return String(x.id)===String(tid);});if(!t)return;
+  var f=on?{ParaManagement:true,ParaManagementFecha:new Date().toISOString()}:{ParaManagement:false};
+  try{await updateListItem(LIST_TICKETS,t.id,f);t.pm=on;t.pmRaw=on;showToast(on?'📊 Anotado para la reunión de management':'Sacado de la reunión de management');}
+  catch(e){showToast('No se pudo guardar: '+e.message,true);}
+}
+function minutaOverlay(){
+  var ov=document.getElementById('minuta-ov');
+  if(!ov){ov=document.createElement('div');ov.id='minuta-ov';
+    ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:660;display:flex;align-items:center;justify-content:center;padding:16px';
+    ov.innerHTML='<div id="minuta-card" style="background:var(--surf);border-radius:14px;max-width:900px;width:100%;max-height:94vh;overflow:auto;padding:22px 24px;box-shadow:0 10px 40px rgba(0,0,0,.25)"></div>';
+    document.body.appendChild(ov);}
+  ov.style.display='flex';return document.getElementById('minuta-card');
+}
+function minutaCerrar(){clearTimeout(MIN.timer);var o=document.getElementById('minuta-ov');if(o)o.style.display='none';}
+async function armarMinuta(){
+  if(currentUser.perfil!=='Admin'||SIMULA||VER_COMO)return;
+  await cargarPunteo(true);await cargarMinutas(true);
+  var sem=PUN.sem||semanaActualPunteo(), rows=(PUN.rows||[]).filter(function(r){return r.sem===sem;});
+  if(!rows.length){alert('Todavía no hay tickets punteados en esta semana.');return;}
+  var items=rows.map(function(r){
+    var t=tickets.find(function(x){return String(x.id)===r.tid;});if(!t)return null;
+    var c=compromisoAnterior(t.id,sem), hist=String(t.respuestaRaw||'');if(hist.length>1500)hist='…'+hist.slice(-1500);
+    return {tid:String(t.id),num:numLimpio(t),asunto:t.asuntoRaw,responsable:vacNombre(t.resp),resp_ini:t.resp,pais:paisTicket(t)||'',prioridad:t.urgenciaRaw||'',
+      fecha_estimada:t.deadline||'',vencimiento_real:t.venc||'',estado:ETAPA_UI[etapaTicket(t)].lbl,en_espera_de:t.esperaDesde?t.esperaDe:'',
+      resultado_punteo:r.res,nota_punteo:r.nota,semanas_sin_avance:rachaSinAvance(t.id,sem),proximo_paso_actual:t.prox||'',decision_requerida:t.dec||'',
+      para_management:!!t.pm,compromiso_minuta_anterior:c?{semana:c.sem,texto:c.txt,quien:c.quien,fecha:c.fecha}:null,historial_reciente:hist};
+  }).filter(Boolean);
+  MIN.sem=sem;MIN.items=items;MIN.res=null;MIN.suf=sem+'-'+Date.now();
+  var c=minutaOverlay();
+  c.innerHTML='<div style="text-align:center;padding:40px 10px">'+dwightAv(64)+'<div style="font-size:18px;font-weight:700;margin-top:12px">Dwight está armando la minuta…</div><div style="font-size:13px;color:var(--tx2);margin-top:6px">Lee los '+items.length+' tickets punteados, las notas y lo que se había comprometido la semana pasada.<br>Suele tardar 1 a 3 minutos (tu PC tiene que estar prendida).</div><button class="btns" style="margin-top:18px" onclick="minutaCerrar()">Cerrar (sigue en segundo plano)</button></div>';
+  try{await piaPut('minuta-'+MIN.suf+'.json',{semana:sem,hoy:todayStr(),items:items});}
+  catch(e){c.innerHTML='<div class="empty">No se pudo pedir la minuta: '+escHtml(e.message)+'</div><button class="btns" onclick="minutaCerrar()">Cerrar</button>';return;}
+  var n=0, suf=MIN.suf;
+  var poll=async function(){
+    if(MIN.suf!==suf)return;n++;
+    var r=await piaLeer('minutares-'+suf+'.json');
+    if(r){MIN.res=r;minutaRevisar();return;}
+    if(n>120){c.innerHTML='<div class="empty">Dwight no respondió en 10 minutos. ¿Está prendida tu PC? Probá de nuevo más tarde.</div><button class="btns" onclick="minutaCerrar()">Cerrar</button>';return;}
+    MIN.timer=setTimeout(poll,5000);
+  };
+  MIN.timer=setTimeout(poll,8000);
+}
+var MIN_CUMPLIO={si:['✅ Cumplió','var(--gr-tx)'],no:['❌ No cumplió','var(--rd-tx)'],parcial:['◐ En parte','var(--am-tx)']};
+function minutaRevisar(){
+  var r=MIN.res||{}, c=minutaOverlay(), porTid={};
+  (r.tickets||[]).forEach(function(x){porTid[String(x.tid)]=x;});
+  var legales=usersInGroup('Legal').filter(function(u){return u.email;});
+  var resp={};MIN.items.forEach(function(i){resp[i.resp_ini]=true;});resp[currentUser.ini]=true;
+  var lin=function(a){return (a||[]).map(function(x){return typeof x==='string'?x:(x.tema||'')+(x.por_que?' — '+x.por_que:'');}).join('\n');};
+  c.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div style="font-size:20px;font-weight:800">'+dwightAv(26)+'Minuta del punteo · semana '+escHtml(MIN.sem.split('-S')[1]||MIN.sem)+'</div><button class="btns" style="padding:3px 10px" onclick="minutaCerrar()">✕</button></div>'
+    +'<div style="font-size:12px;color:var(--tx2);margin:4px 0 12px">Revisá y corregí lo que haga falta. Al confirmar: se actualiza cada ticket tildado (Novedad, Próximo paso e historial), la minuta queda guardada en el histórico y se manda por mail.</div>'
+    +'<div class="field"><label>Titular</label><input id="mn-tit" value="'+escHtml(r.titular||'')+'"></div>'
+    +'<div style="font-weight:700;margin:14px 0 6px">Por ticket</div>'
+    +MIN.items.map(function(it){var x=porTid[it.tid]||{}, cu=MIN_CUMPLIO[x.cumplio], u=PUN_UI[it.resultado_punteo]||{icon:'',col:'var(--tx2)'};
+      return '<div class="mn-tk" data-tid="'+it.tid+'" style="border:1px solid var(--brd);border-radius:10px;padding:10px 12px;margin-bottom:8px">'
+        +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px"><input type="checkbox" class="mn-upd" checked style="width:auto" title="Actualizar el ticket"><span class="mono" style="font-size:11px">'+escHtml(it.num)+'</span><b>'+escHtml(it.asunto)+'</b><span style="color:var(--tx3)">· '+escHtml(it.responsable)+'</span><span style="color:'+u.col+';font-weight:600">'+u.icon+' '+escHtml(it.resultado_punteo)+'</span>'+(cu?'<span style="color:'+cu[1]+';font-weight:600">· compromiso anterior: '+cu[0]+'</span>':'')+'</div>'
+        +(it.compromiso_minuta_anterior?'<div style="font-size:12px;color:var(--tx3);margin-top:3px">📌 Se había comprometido: '+escHtml(it.compromiso_minuta_anterior.texto)+'</div>':'')
+        +'<div style="display:grid;grid-template-columns:1fr;gap:6px;margin-top:6px"><textarea class="mn-res" style="min-height:44px" placeholder="Resumen / estado">'+escHtml(x.resumen||it.nota_punteo||'')+'</textarea>'
+        +'<div style="display:flex;gap:6px;flex-wrap:wrap"><input class="mn-prox" style="flex:3;min-width:220px" placeholder="Próximo paso" value="'+escHtml(x.proximo_paso||'')+'"><input class="mn-quien" style="flex:1;min-width:110px" placeholder="Quién" value="'+escHtml(x.quien||'')+'"><input class="mn-fecha" type="date" style="flex:1;min-width:130px" value="'+escHtml(/^\d{4}-\d{2}-\d{2}$/.test(x.fecha||'')?x.fecha:'')+'"></div></div>'
+        +'<input type="hidden" class="mn-cum" value="'+escHtml(x.cumplio||'')+'"></div>';}).join('')
+    +'<div class="field" style="margin-top:12px"><label>✅ Acuerdos de la reunión <span style="color:var(--tx3);font-weight:400">(uno por línea)</span></label><textarea id="mn-acu" style="min-height:70px">'+escHtml(lin(r.acuerdos))+'</textarea></div>'
+    +'<div class="field"><label>📊 Para la reunión de management <span style="color:var(--tx3);font-weight:400">(uno por línea)</span></label><textarea id="mn-mgm" style="min-height:56px">'+escHtml(lin(r.para_management))+'</textarea></div>'
+    +((r.alertas||[]).length?'<div style="font-size:13px;padding:8px 12px;background:var(--rd-bg);color:var(--rd-tx);border-radius:var(--rs);margin-bottom:10px">⚠️ '+r.alertas.map(escHtml).join('<br>⚠️ ')+'</div>':'')
+    +'<div class="field"><label>Mandar la minuta a</label><div style="display:flex;gap:12px;flex-wrap:wrap">'+legales.map(function(u){return '<label style="display:flex;gap:5px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" class="mn-para" value="'+escHtml(u.email)+'" '+(resp[u.ini]?'checked':'')+' style="width:auto">'+escHtml(u.name)+'</label>';}).join('')+'</div></div>'
+    +'<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px"><button class="btns" onclick="armarMinuta()">↻ Pedirla de nuevo</button><button class="btns" onclick="guardarMinuta(false,this)">Guardar sin enviar</button><button class="btnp" style="background:#7C3AED;border-color:#7C3AED" onclick="guardarMinuta(true,this)">✅ Actualizar tickets, guardar y enviar</button></div>';
+}
+function minutaMailHTML(d){
+  var e=escHtml, tr=function(x){var cu=MIN_CUMPLIO[x.cumplio];
+    return '<tr><td style="padding:6px 8px;border-bottom:1px solid #eee;vertical-align:top"><b>'+e(x.num)+'</b><br>'+e(x.asunto)+'<div style="color:#6B6A64;font-size:12px">'+e(x.responsable||'')+' · '+e(x.resultado||'')+'</div></td>'
+      +'<td style="padding:6px 8px;border-bottom:1px solid #eee;vertical-align:top">'+e(x.resumen||'')+(cu?'<div style="font-size:12px;color:#6B6A64;margin-top:3px">Compromiso anterior: '+cu[0]+'</div>':'')+'</td>'
+      +'<td style="padding:6px 8px;border-bottom:1px solid #eee;vertical-align:top">'+e(x.proximo_paso||'—')+'<div style="font-size:12px;color:#6B6A64">'+e([x.quien,x.fecha?fmtDate(x.fecha):''].filter(Boolean).join(' · '))+'</div></td></tr>';};
+  var lista=function(tit,arr){return arr.length?'<p style="margin:16px 0 4px;font-weight:700">'+tit+'</p><ul style="margin:0;padding-left:18px">'+arr.map(function(x){return '<li>'+e(x)+'</li>';}).join('')+'</ul>':'';};
+  return '<div style="font-size:12px;color:#6B6A64;letter-spacing:.06em;text-transform:uppercase">Legal · Minuta del punteo semanal</div>'
+    +'<div style="font-size:18px;font-weight:700;margin:4px 0 4px">Semana '+e(d.semana.split('-S')[1]||d.semana)+' · '+e(new Date().toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'}))+'</div>'
+    +(d.titular?'<p style="font-size:15px;color:#3d3b36;margin:4px 0 10px">'+e(d.titular)+'</p>':'')
+    +lista('✅ Acuerdos',d.acuerdos)+lista('📊 Para la reunión de management',d.para_management)
+    +'<p style="margin:16px 0 4px;font-weight:700">Tickets</p><table style="border-collapse:collapse;width:100%;font-size:13px"><tr style="background:#F4F3EE;text-align:left"><th style="padding:6px 8px">Ticket</th><th style="padding:6px 8px">Estado</th><th style="padding:6px 8px">Próximo paso</th></tr>'+d.items.map(tr).join('')+'</table>';
+}
+async function guardarMinuta(enviar,btn){
+  var para=Array.prototype.map.call(document.querySelectorAll('.mn-para:checked'),function(x){return x.value;});
+  if(enviar&&!para.length){alert('Elegí al menos un destinatario.');return;}
+  var porIt={};MIN.items.forEach(function(i){porIt[i.tid]=i;});
+  var items=Array.prototype.map.call(document.querySelectorAll('.mn-tk'),function(el){var it=porIt[el.dataset.tid];
+    return {tid:it.tid,num:it.num,asunto:it.asunto,responsable:it.responsable,resultado:it.resultado_punteo,upd:el.querySelector('.mn-upd').checked,
+      resumen:el.querySelector('.mn-res').value.trim(),proximo_paso:el.querySelector('.mn-prox').value.trim(),quien:el.querySelector('.mn-quien').value.trim(),fecha:el.querySelector('.mn-fecha').value,cumplio:el.querySelector('.mn-cum').value};});
+  var lineas=function(id){return document.getElementById(id).value.split('\n').map(function(s){return s.trim();}).filter(Boolean);};
+  var d={semana:MIN.sem,titular:document.getElementById('mn-tit').value.trim(),acuerdos:lineas('mn-acu'),para_management:lineas('mn-mgm'),items:items};
+  if(!confirm((enviar?'Se va a mandar la minuta a '+para.length+' persona(s)':'Se guarda la minuta sin enviar')+' y se actualizan '+items.filter(function(x){return x.upd;}).length+' tickets. ¿Seguimos?'))return;
+  btn.disabled=true;var err=0;
+  for(var k=0;k<items.length;k++){var x=items[k];if(!x.upd)continue;
+    var t=tickets.find(function(y){return String(y.id)===x.tid;});if(!t)continue;
+    var prox=x.proximo_paso+(x.quien?' — '+x.quien:'')+(x.fecha?' (para el '+fmtDate(x.fecha)+')':'');
+    var f={};if(x.resumen)f.Novedad=x.resumen;if(x.proximo_paso)f.ProximoPaso=prox;
+    f.Respuesta=(t.respuestaRaw?t.respuestaRaw+'\n\n':'')+selloAhora()+' 📝 Minuta punteo S'+(MIN.sem.split('-S')[1]||'')+': '+(x.resumen||'(sin resumen)')+(x.proximo_paso?' → Próximo paso: '+prox:'');
+    try{await updateListItem(LIST_TICKETS,t.id,f);t.respuestaRaw=f.Respuesta;if(f.Novedad)t.nov=f.Novedad;if(f.ProximoPaso)t.prox=f.ProximoPaso;}catch(e){err++;console.warn('minuta ticket',e);}
+  }
+  try{
+    await createListItem(LIST_MINUTAS,{Title:'Minuta '+MIN.sem,Semana:MIN.sem,Para:para.join(';'),Estado:enviar?'enviar':'borrador',Titular:d.titular.slice(0,250),MinutaHTML:minutaMailHTML(d),Datos:JSON.stringify(d),Por:currentUser.ini});
+  }catch(e){btn.disabled=false;showToast('No se pudo guardar la minuta: '+e.message,true);return;}
+  minutaCerrar();await cargarMinutas(true);PUN.sem=MIN.sem;renderPunteo();
+  showToast((enviar?'📨 Minuta guardada; sale por mail en 1-2 minutos':'📝 Minuta guardada como borrador')+(err?' · '+err+' tickets no se pudieron actualizar':''),!!err,6000);
+}
+async function enviarMinutaGuardada(id){
+  var m=(MIN.rows||[]).filter(function(x){return x.id===String(id);})[0];if(!m)return;
+  if(!m.para){alert('La minuta no tiene destinatarios. Rehacela desde 🏁.');return;}
+  if(!confirm('¿Mandar la minuta a: '+m.para.split(';').join(', ')+'?'))return;
+  try{await updateListItem(LIST_MINUTAS,m.id,{Estado:'enviar'});m.estado='enviar';renderPunteo();showToast('📨 Sale por mail en 1-2 minutos');}catch(e){showToast('No se pudo: '+e.message,true);}
+}
+function minutaCardHTML(sem){
+  var m=minutaDe(sem);if(!m)return '';
+  var est=m.estado==='enviada'?'<span style="color:var(--gr-tx);font-weight:600">✉️ Enviada'+(m.env?' el '+fmtDate(m.env.slice(0,10)):'')+'</span>':(m.estado==='enviar'||m.estado==='enviando')?'<span style="color:var(--am-tx)">⏳ Enviándose…</span>':'<span style="color:'+(m.estado==='error'?'var(--rd-tx)':'var(--tx3)')+'">'+(m.estado==='error'?'⚠️ No se pudo enviar':'📝 Borrador (no enviada)')+'</span>'+(currentUser.perfil==='Admin'&&!SIMULA&&!VER_COMO?' <button class="btns" style="padding:2px 10px;font-size:12px" data-id="'+m.id+'" onclick="event.preventDefault();enviarMinutaGuardada(this.dataset.id)">Enviar</button>':'');
+  return '<div class="card" style="margin-bottom:12px;border-left:4px solid #7C3AED;padding:12px 16px"><details><summary style="cursor:pointer;font-size:14px;font-weight:600">'+dwightAv(18)+'📝 Minuta de la semana '+escHtml(sem.split('-S')[1]||sem)+(m.titular?' — '+escHtml(m.titular):'')+' · '+est+'</summary>'
+    +'<div style="margin-top:10px;font-size:14px;background:#fff;color:#1A1916;padding:12px 14px;border-radius:var(--rs)">'+m.html+'</div>'
+    +(m.para?'<div style="font-size:11px;color:var(--tx3);margin-top:6px">Para: '+escHtml(m.para.split(';').join(', '))+'</div>':'')+'</details></div>';
 }
 
 var MAPA_PATHS={"ARG":"M84.0,401.6L76.4,402.0L72.3,399.2L67.5,399.0L58.9,399.0L58.9,381.1L62.0,384.8L66.0,390.8L76.4,395.6L87.6,397.6L84.0,401.6ZM88.3,136.6L93.0,142.4L96.1,135.9L105.2,136.3L106.5,138.0L121.2,151.0L127.8,152.3L137.5,158.2L145.8,161.3L146.9,164.8L139.1,177.0L147.1,179.2L156.1,180.4L162.4,179.1L169.7,173.0L171.0,165.9L175.0,164.4L179.0,169.0L178.8,175.4L172.1,179.8L166.7,183.1L157.7,190.8L147.0,201.7L145.0,208.1L142.9,216.4L142.9,224.3L141.2,226.1L140.6,231.3L140.0,235.5L150.2,242.3L149.1,247.8L154.1,251.3L153.7,255.2L146.0,265.5L134.1,269.8L118.1,271.4L109.3,270.6L111.0,275.4L109.4,281.4L110.8,285.4L106.0,288.2L97.8,289.3L90.1,286.4L87.1,288.5L88.2,296.5L93.6,298.9L98.0,296.3L100.3,300.5L93.0,303.0L86.5,308.0L85.4,316.0L83.5,320.3L75.9,320.3L69.6,324.4L67.4,330.4L75.2,336.3L82.9,337.9L80.1,345.1L70.7,349.6L65.5,359.0L58.2,362.1L54.9,365.9L57.5,374.2L62.8,378.8L59.4,378.4L52.0,377.1L32.7,376.1L29.4,371.4L29.5,365.4L24.2,365.9L21.4,363.0L20.7,354.5L26.8,351.0L29.4,346.0L28.4,341.9L32.7,335.1L35.6,324.5L34.7,319.8L38.2,318.3L37.4,315.3L33.7,313.7L36.3,310.3L32.7,307.3L30.8,298.0L34.0,296.4L32.7,286.7L34.6,278.5L36.7,271.3L41.5,268.4L39.1,260.6L39.0,253.3L45.1,248.0L44.9,241.4L49.5,233.5L49.5,226.2L47.4,224.7L43.7,210.9L48.6,202.7L47.9,194.9L50.8,187.7L56.0,180.2L61.6,175.2L59.2,172.1L60.9,169.5L60.7,156.1L69.4,152.2L72.1,143.9L71.1,141.9L77.8,134.7L88.3,136.6Z","URY":"M147.0,201.7L152.2,200.9L160.2,207.1L163.2,206.8L171.4,212.0L177.7,216.4L182.3,221.8L178.8,225.6L181.0,230.1L177.5,235.2L168.5,239.6L162.6,238.0L158.3,238.9L150.9,235.4L145.5,235.7L140.6,231.3L141.2,226.1L142.9,224.3L142.9,216.4L145.0,208.1L147.0,201.7Z","PRY":"M106.5,138.0L109.7,128.4L109.9,124.1L113.7,117.1L127.7,114.7L135.1,114.9L142.5,118.9L142.7,121.4L145.0,125.9L144.5,136.7L152.9,138.3L156.2,136.7L161.6,138.9L163.1,141.2L163.9,148.6L164.8,151.7L167.8,152.0L170.8,150.7L173.7,152.2L173.7,156.6L172.6,161.3L171.0,165.9L169.7,173.0L162.4,179.1L156.1,180.4L147.1,179.2L139.1,177.0L146.9,164.8L145.8,161.3L137.5,158.2L127.8,152.3L121.2,151.0L106.5,138.0Z","BRA":"M147.0,201.7L157.7,190.8L166.7,183.1L172.1,179.8L178.8,175.4L179.0,169.0L175.0,164.4L171.0,165.9L172.6,161.3L173.7,156.6L173.7,152.2L170.8,150.7L167.8,152.0L164.8,151.7L163.9,148.6L163.1,141.2L161.6,138.9L156.2,136.7L152.9,138.3L144.5,136.7L145.0,125.9L142.7,121.4L145.2,119.8L144.4,115.2L146.6,111.7L148.0,105.4L146.1,100.4L141.8,98.2L140.9,95.0L142.1,90.4L126.7,90.1L123.7,80.8L126.0,80.6L125.9,77.2L124.3,74.8L124.0,70.2L119.3,67.8L114.3,67.9L111.0,65.6L105.6,64.0L102.4,61.0L93.5,59.7L84.8,52.5L85.4,47.2L84.4,44.1L85.3,38.1L74.8,39.5L70.6,42.5L63.6,45.7L61.8,48.1L57.7,48.3L51.8,47.6L47.2,49.0L43.6,48.1L44.1,35.9L37.6,40.6L30.5,40.4L27.5,36.2L22.2,35.7L23.9,32.3L19.4,27.4L16.1,20.2L18.2,18.7L18.2,15.3L23.0,13.0L22.2,8.7L24.3,5.9L24.9,2.2L34.0,-3.2L40.6,-4.8L41.6,-6.0L48.9,-5.6L52.4,-27.5L52.6,-31.0L51.4,-35.6L47.8,-38.5L47.9,-44.3L52.4,-45.6L54.0,-44.8L54.3,-47.9L49.6,-48.7L49.5,-53.7L65.1,-53.5L67.7,-56.3L69.9,-53.8L71.5,-49.0L73.0,-50.0L77.4,-45.8L83.6,-46.3L85.2,-48.8L91.1,-50.6L94.4,-51.9L95.3,-55.3L101.0,-57.6L100.6,-59.3L93.8,-60.0L92.7,-65.0L93.1,-70.4L89.5,-72.5L91.0,-73.2L96.9,-72.2L103.3,-70.2L105.6,-72.1L111.3,-73.3L120.3,-76.3L123.2,-79.3L122.1,-81.6L126.3,-82.0L128.2,-80.1L127.1,-76.6L129.9,-75.4L131.7,-71.7L129.5,-68.9L128.2,-62.0L130.3,-58.0L130.8,-54.3L135.8,-50.5L139.7,-50.1L140.6,-51.7L143.1,-52.1L146.7,-53.5L149.3,-55.6L153.7,-54.9L155.7,-55.2L160.0,-54.5L160.8,-56.2L159.4,-57.8L160.2,-60.1L163.4,-59.4L167.2,-60.2L171.8,-58.5L175.3,-56.8L177.8,-59.0L179.6,-58.7L180.7,-56.4L184.5,-57.0L187.5,-60.0L190.0,-65.9L194.7,-73.2L197.5,-73.6L199.4,-69.2L203.9,-55.2L208.2,-53.9L208.4,-48.4L202.4,-41.8L204.9,-39.4L219.0,-38.1L219.3,-30.1L225.4,-35.3L235.5,-32.5L248.8,-27.6L252.7,-22.9L251.3,-18.5L260.6,-20.9L276.2,-16.7L288.2,-17.0L300.0,-10.4L310.2,-1.4L316.4,0.9L323.2,1.2L326.1,3.7L328.8,13.9L330.2,18.7L327.0,32.0L322.9,37.2L311.6,48.3L306.5,57.4L300.6,64.3L298.6,64.5L296.4,70.3L296.9,85.3L294.7,97.7L293.9,102.9L291.3,106.1L289.9,116.8L281.8,127.2L280.4,135.5L274.0,139.0L272.1,143.8L263.4,143.7L250.8,146.8L245.2,150.4L236.2,152.7L226.8,159.1L220.0,167.0L218.9,173.0L220.2,177.4L218.7,185.5L216.9,189.4L211.3,193.8L202.4,207.9L195.4,214.2L190.0,218.0L186.3,225.6L181.0,230.1L178.8,225.6L182.3,221.8L177.7,216.4L171.4,212.0L163.2,206.8L160.2,207.1L152.2,200.9L147.0,201.7Z","CHL":"M58.9,381.1L58.9,399.0L67.5,399.0L72.3,399.2L69.7,402.4L62.8,404.9L58.9,404.6L54.1,404.0L48.3,401.6L40.0,400.4L29.9,396.0L21.7,391.7L10.7,382.7L17.3,384.4L28.5,389.7L39.1,392.6L43.3,388.9L45.9,383.4L53.2,380.1L58.9,381.1ZM62.2,132.0L65.4,143.0L71.1,141.9L72.1,143.9L69.4,152.2L60.7,156.1L60.9,169.5L59.2,172.1L61.6,175.2L56.0,180.2L50.8,187.7L47.9,194.9L48.6,202.7L43.7,210.9L47.4,224.7L49.5,226.2L49.5,233.5L44.9,241.4L45.1,248.0L39.0,253.3L39.1,260.6L41.5,268.4L36.7,271.3L34.6,278.5L32.7,286.7L34.0,296.4L30.8,298.0L32.7,307.3L36.3,310.3L33.7,313.7L37.4,315.3L38.2,318.3L34.7,319.8L35.6,324.5L32.7,335.1L28.4,341.9L29.4,346.0L26.8,351.0L20.7,354.5L21.4,363.0L24.2,365.9L29.5,365.4L29.4,371.4L32.7,376.1L52.0,377.1L59.4,378.4L52.3,378.3L48.5,380.3L41.2,383.2L39.9,390.7L36.6,390.9L27.5,388.3L18.4,382.7L8.4,378.1L5.9,373.0L8.2,368.3L4.2,363.0L3.1,349.4L6.5,341.7L15.0,335.5L2.8,333.2L10.5,326.1L13.2,312.8L22.1,315.6L26.3,299.1L20.9,296.9L18.4,306.9L13.3,305.8L15.9,294.4L18.6,279.5L22.3,274.1L20.0,266.3L19.3,257.3L22.7,257.0L27.6,244.1L33.1,231.3L36.5,219.4L34.7,207.4L37.0,200.8L36.1,190.9L40.8,181.1L42.2,165.6L44.8,149.0L47.3,131.1L46.7,118.1L45.0,106.8L49.1,104.7L51.3,100.6L55.2,106.1L56.3,111.9L60.5,115.2L57.9,123.0L62.2,132.0Z","BOL":"M105.2,136.3L96.1,135.9L93.0,142.4L88.3,136.6L77.8,134.7L71.1,141.9L65.4,143.0L62.2,132.0L57.9,123.0L60.5,115.2L56.3,111.9L55.2,106.1L51.3,100.6L56.3,92.0L52.9,85.3L54.7,82.6L53.3,79.6L56.4,75.6L56.6,68.8L57.0,63.2L58.7,60.5L51.8,47.6L57.7,48.3L61.8,48.1L63.6,45.7L70.6,42.5L74.8,39.5L85.3,38.1L84.4,44.1L85.4,47.2L84.8,52.5L93.5,59.7L102.4,61.0L105.6,64.0L111.0,65.6L114.3,67.9L119.3,67.8L124.0,70.2L124.3,74.8L125.9,77.2L126.0,80.6L123.7,80.8L126.7,90.1L142.1,90.4L140.9,95.0L141.8,98.2L146.1,100.4L148.0,105.4L146.6,111.7L144.4,115.2L145.2,119.8L142.7,121.4L142.5,118.9L135.1,114.9L127.7,114.7L113.7,117.1L109.9,124.1L109.7,128.4L106.5,138.0L105.2,136.3Z","PER":"M51.3,100.6L49.1,104.7L45.0,106.8L37.0,102.2L36.3,98.9L20.4,90.9L6.1,82.1L-0.1,77.2L-3.4,70.6L-2.1,68.3L-8.8,57.8L-16.7,43.0L-24.3,27.1L-27.6,23.4L-30.1,17.6L-36.3,12.3L-42.0,9.1L-39.4,5.5L-43.3,-2.1L-40.8,-7.7L-34.4,-12.8L-33.5,-9.4L-35.8,-7.5L-35.5,-4.6L-32.2,-5.2L-29.0,-4.4L-25.6,-0.3L-21.1,-3.6L-19.6,-9.0L-14.7,-16.0L-5.1,-19.1L3.6,-27.5L6.1,-32.7L5.0,-38.8L7.1,-39.5L12.5,-35.8L15.0,-32.0L18.7,-29.9L23.4,-21.5L29.4,-20.5L33.8,-22.6L36.7,-21.3L41.5,-21.9L47.6,-18.2L42.5,-10.1L44.8,-9.9L48.9,-5.6L41.6,-6.0L40.6,-4.8L34.0,-3.2L24.9,2.2L24.3,5.9L22.2,8.7L23.0,13.0L18.2,15.3L18.2,18.7L16.1,20.2L19.4,27.4L23.9,32.3L22.2,35.7L27.5,36.2L30.5,40.4L37.6,40.6L44.1,35.9L43.6,48.1L47.2,49.0L51.8,47.6L58.7,60.5L57.0,63.2L56.6,68.8L56.4,75.6L53.3,79.6L54.7,82.6L52.9,85.3L56.3,92.0L51.3,100.6Z"};
