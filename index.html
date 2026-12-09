@@ -67,7 +67,7 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
 .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px}
 .metric{background:var(--surf);border:1px solid var(--brd);border-radius:var(--r);padding:14px 16px}
 .metlbl{font-size:11px;color:var(--tx3);margin-bottom:5px}
-.metval{font-size:26px;font-weight:300;line-height:1}.metval.w{color:var(--am)}.metval.d{color:var(--rd)}
+.metval{font-size:26px;font-weight:300;line-height:1}.metval.w{color:var(--am)}.metval.d{color:var(--rd)}.metval.b{color:var(--bl)}
 .metsub{font-size:11px;color:var(--tx3);margin-top:4px}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
 .g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:14px}
@@ -521,7 +521,7 @@ body.es-admin .solo-admin{display:block!important}
         <div id="tk-vista" style="display:none;gap:8px;flex-wrap:wrap;margin-bottom:12px"></div>
         <!-- Cómo venimos: indicadores + gráfico (solo Legal/Admin) -->
         <div id="tk-panel" style="display:none">
-          <div class="metrics" id="tk-kpis"></div>
+          <div class="metrics" id="tk-kpis" style="grid-template-columns:repeat(5,minmax(0,1fr))"></div>
           <div class="card" style="margin-bottom:12px"><div class="cardh"><div class="cardht">¿En qué etapa están? <span style="font-weight:400;color:var(--tx3);font-size:11px">— tocá un tramo para filtrar</span></div></div>
             <div id="tk-etapas"></div>
           </div>
@@ -1450,7 +1450,7 @@ function mantenerSesion(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261209-3';
+var HUB_BUILD='20261209-4';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -5210,6 +5210,9 @@ function llenarFiltroSolicitantes(base){
 function horasRecientes(){return new Date().getDay()===1?72:24;}
 function lblRecientes(){return horasRecientes()===72?'desde el viernes':'en las últimas 24 h';}
 function esReciente(t){return !!t.creadoTs&&(Date.now()-new Date(t.creadoTs).getTime())<=horasRecientes()*36e5;}
+function corte48(){var c=new Date(),n=0;while(n<2){c.setDate(c.getDate()-1);var d=c.getDay();if(d!==0&&d!==6)n++;}return c;}
+function esReciente48(t){return !!t.creadoTs&&new Date(t.creadoTs)>=corte48();}
+function fmtCorte48(){var c=corte48(),D=['dom','lun','mar','mié','jue','vie','sáb'];return D[c.getDay()]+' '+c.getDate()+'/'+(c.getMonth()+1)+' '+String(c.getHours()).padStart(2,'0')+':'+String(c.getMinutes()).padStart(2,'0');}
 function puedeVerRecientes(){return !!currentUser&&(currentUser.perfil==='Admin'||!!legalUser(currentUser.ini));}
 function verRecientes(){goTo('tickets',document.getElementById('nav-tickets'));filtrarTk({todos:true,extra:'h24'});}
 function actualizarBadgeRecientes(){
@@ -5242,7 +5245,7 @@ function renderTickets(){
   var fe=esSol?'':val('tickets-estado'),fr=val('tickets-resp'),fp=val('tickets-prio'),fs=val('tickets-solic'),fet=val('tickets-etapa'),fv=val('tickets-venc');
   var extra=typeof TK_EXTRA!=='undefined'?TK_EXTRA:'';
   var list=base.filter(function(t){return (!fe||t.estado===fe)&&(!fr||t.resp===fr)&&(!fp||t.urgencia===fp)&&(!fs||t.email===fs)&&(!fet||etapaTicket(t)===fet)&&(!fv||vencBucket(t)===fv)
-    &&(extra!=='estancado'||esEstancado(t))&&(extra!=='vence7'||['hoy','manana','semana'].indexOf(vencBucket(t))>=0)&&(extra!=='pm'||t.pm)&&(extra!=='nuevos'||TK_NUEVOS_IDS.indexOf(String(t.id))>=0)&&(extra!=='h24'||esReciente(t))&&(extra!=='rojo'||(t.venc&&t.estado!=='Resuelto'&&!t.respTs&&daysTo(t.venc)<=rojoDesde(t)))&&(!fpa||(fpa==='sin'?!paisTicket(t):paisTicket(t)===fpa));});
+    &&(extra!=='estancado'||esEstancado(t))&&(extra!=='vence7'||['hoy','manana','semana'].indexOf(vencBucket(t))>=0)&&(extra!=='pm'||t.pm)&&(extra!=='nuevos'||TK_NUEVOS_IDS.indexOf(String(t.id))>=0)&&(extra!=='h24'||esReciente(t))&&(extra!=='h48'||esReciente48(t))&&(extra!=='rojo'||(t.venc&&t.estado!=='Resuelto'&&!t.respTs&&daysTo(t.venc)<=rojoDesde(t)))&&(!fpa||(fpa==='sin'?!paisTicket(t):paisTicket(t)===fpa));});
   var q=val('tickets-q').trim().toLowerCase();
   if(q)list=list.filter(function(t){return [t.num,t.asuntoRaw,t.cuerpoRaw,t.sitioRaw,catDeTicket(t),nombreSolicitante(t)].join(' ').toLowerCase().indexOf(q)>=0;});
   ordenarTickets(list,esSol?'recientes':(val('tickets-orden')||'deadline'));
@@ -5257,8 +5260,8 @@ function renderTickets(){
     return;
   }
   // Filtros especiales que vienen del tablero (no tienen selector propio)
-  var chip=extra?'<div style="margin-bottom:10px"><span class="badge" style="background:var(--bl-bg);color:var(--bl);cursor:pointer;padding:4px 10px" onclick="TK_EXTRA=\'\';renderTickets()">Filtro: '+(extra==='estancado'?'⏸ Estancados':extra==='pm'?'📊 Para management':extra==='rojo'?'⛔ Vencimientos reales en zona roja':extra==='nuevos'?'🆕 Nuevos desde tu último ingreso':extra==='h24'?'🆕 Creados '+lblRecientes()+' (todos los estados, el más nuevo primero)':'Vencen en los próximos 7 días')+' ✕</span></div>':'';
-  if(extra==='h24')list.sort(function(a,b){return String(a.creadoTs)<String(b.creadoTs)?1:-1;});
+  var chip=extra?'<div style="margin-bottom:10px"><span class="badge" style="background:var(--bl-bg);color:var(--bl);cursor:pointer;padding:4px 10px" onclick="TK_EXTRA=\'\';renderTickets()">Filtro: '+(extra==='estancado'?'⏸ Estancados':extra==='pm'?'📊 Para management':extra==='rojo'?'⛔ Vencimientos reales en zona roja':extra==='nuevos'?'🆕 Nuevos desde tu último ingreso':extra==='h24'?'🆕 Creados '+lblRecientes()+' (todos los estados, el más nuevo primero)':extra==='h48'?'🆕 Creados en las últimas 48 h hábiles (desde '+fmtCorte48()+', todos los estados, el más nuevo primero)':'Vencen en los próximos 7 días')+' ✕</span></div>':'';
+  if(extra==='h24'||extra==='h48')list.sort(function(a,b){return String(a.creadoTs)<String(b.creadoTs)?1:-1;});
   else{var nRec=base.filter(esReciente).length;chip='<div style="margin-bottom:10px"><span class="badge" style="background:var(--bl);color:#fff;cursor:pointer;padding:5px 12px;font-size:12px'+(nRec?'':';opacity:.55')+'" onclick="verRecientes()">🆕 Creados '+lblRecientes()+' ('+nRec+')</span></div>'+chip;}
   if(!list.length){el.innerHTML=chip+'<div class="card"><div class="empty">Sin tickets para este filtro</div></div>';return;}
   var respNames={};usersInGroup('Legal').forEach(function(u){respNames[u.ini]=u.name;});
@@ -5412,7 +5415,7 @@ function renderTicketPanel(base,puedeGestionar){
   base.forEach(function(t){var e=etapaTicket(t);if(e!=='cerrado'||(t.cierreTs&&new Date(t.cierreTs)>=hace30))por[e].push(t);});
   var sinResp=por.nuevo.concat(por.tomado);
   var venc=sinResp.filter(function(t){return vencBucket(t)==='vencido';});
-  var estanc=base.filter(esEstancado), sinTomarViejo=base.filter(esSinTomarViejo);
+  var estanc=base.filter(esEstancado), sinTomarViejo=base.filter(esSinTomarViejo), n48=base.filter(esReciente48).length;
   // Cumplidos en plazo (últimos 30 días) y tiempo de respuesta
   var cumpl=base.filter(function(t){var fin=t.respTs||(t.estado==='Resuelto'?t.cierreTs:'');return fin&&t.deadline&&new Date(fin)>=hace30;});
   var enPlazo=cumpl.filter(function(t){return (t.respTs||t.cierreTs).split('T')[0]<=t.deadline;}).length;
@@ -5422,6 +5425,7 @@ function renderTicketPanel(base,puedeGestionar){
   var tile=function(lbl,v,sub,cls,click){return '<div class="metric" style="cursor:pointer" onclick="'+click+'"><div class="metlbl">'+lbl+'</div><div class="metval'+(cls?' '+cls:'')+'">'+v+'</div><div class="metsub">'+sub+'</div></div>';};
   document.getElementById('tk-kpis').innerHTML=
     tile('Sin respuesta todavía',sinResp.length,por.nuevo.length+' sin empezar · '+por.tomado.length+' tomados'+(sinTomarViejo.length?' · '+sinTomarViejo.length+' sin tomar hace +2 días':''),'',"filtrarTk({etapa:'nuevo'})")+
+    tile('🆕 Creados en 48 h hábiles',n48,n48?'Desde el '+fmtCorte48()+' · todos los estados':'Nada nuevo',n48?'b':'',"filtrarTk({todos:true,extra:'h48'})")+
     tile('⛔ Vencimientos reales vencidos',venc.length,venc.length?'Tocá para verlos':'Ninguno vencido 🎉',venc.length?'d':'',"filtrarTk({venc:'vencido'})")+
     tile('⏸ Estancados',estanc.length,'Tomados hace más de 3 días sin devolución',estanc.length?'w':'',"filtrarTk({extra:'estancado'})")+
     tile('✔️ Cumplidos en plazo',pct===null?'—':pct+'%',(pct===null?'Sin datos de 30 días':enPlazo+' de '+cumpl.length+' en 30 días')+(prom!==null?' · respuesta promedio '+String(prom).replace('.',',')+(prom===1?' día':' días'):''),pct!==null&&pct<70?'w':'',"filtrarTk({etapa:'respondido'})");
