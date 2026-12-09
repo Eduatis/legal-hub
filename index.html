@@ -1450,7 +1450,7 @@ function mantenerSesion(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261209-1';
+var HUB_BUILD='20261209-2';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -1889,6 +1889,7 @@ function renderDash(){
   if(nw&&esEduReal()){
     pintarNoticias();
     if(NOTICIAS===null&&!cargarNoticias._enCurso){cargarNoticias._enCurso=true;cargarNoticias().then(function(){cargarNoticias._enCurso=false;pintarNoticias();});}
+    if(MONIT===null&&!cargarMonitoreo._enCurso){cargarMonitoreo._enCurso=true;cargarMonitoreo().then(function(){cargarMonitoreo._enCurso=false;pintarNoticias();});}
   }
 }
 // Desde el dashboard: abre Tickets con el filtro pedido
@@ -3363,8 +3364,46 @@ function noticiasHTML(){
   return '<div class="card" style="margin-top:12px"><div class="cardh"><div class="cardht">📰 Noticias del sector, clientes e inversores</div><div style="font-size:11px;color:var(--tx3)">actualizado '+escHtml(cuando)+'</div></div>'
     +items+'<div style="font-size:11px;color:var(--tx3);margin-top:8px">Selección automática hecha con IA a partir de medios públicos: antes de usar un dato, verificalo en la fuente.</div></div>';
 }
-function pintarNoticias(){var el=document.getElementById('dash-noticias');if(el)el.innerHTML=noticiasHTML();}
-
+function pintarNoticias(){
+  var el=document.getElementById('dash-noticias');if(!el)return;el.innerHTML=monitoreoHTML()+noticiasHTML();
+  // srcdoc se asigna después de pintar (evita escapar el HTML del mail dentro del atributo)
+  var f=document.getElementById('mon-frame'),m=MONIT&&MONIT[MONIT_I];if(f&&m&&m.datos)f.srcdoc=monDoc(m.datos);
+}
+// ─── NOTICIAS DE MONITOREO (mail "Monitoreo ATIS" de Juan Pablo Blanco) ─────
+// El flujo "Monitoreo ATIS a Hub" copia cada mail a "Hub Noticias/monitoreo/mon-AAAAMMDDhhmm.json"
+// (carpeta con permiso solo para Eduardo). Acá se lista y se muestra el último; se puede ver los anteriores.
+var MONIT=null; // null = sin cargar; [] = nada
+async function cargarMonitoreo(){
+  try{
+    var site=await getSiteId();
+    var r=await graphFetch('https://graph.microsoft.com/v1.0/sites/'+site+'/drive/root:/Hub%20Noticias/monitoreo:/children?$select=name&$top=200');
+    if(!r.ok){MONIT=[];return;}
+    var d=await r.json();
+    var noms=(d.value||[]).map(function(x){return x.name;}).filter(function(n){return /^mon-\d{12}\.json$/.test(n);}).sort().reverse().slice(0,8);
+    MONIT=noms.map(function(n){return {nombre:n,datos:null};});
+    if(MONIT.length)MONIT[0].datos=await monLeer(MONIT[0].nombre);
+  }catch(e){console.warn('Monitoreo:',e.message);MONIT=[];}
+}
+async function monLeer(nombre){
+  var site=await getSiteId(), base='https://graph.microsoft.com/v1.0/sites/'+site+'/drive/root:/Hub%20Noticias/monitoreo/'+encodeURIComponent(nombre);
+  var r=await graphFetch(base+':/content');if(!r.ok)return null;
+  try{return JSON.parse((await r.text()).replace(/^﻿/,''));}catch(e){return null;}
+}
+var MONIT_I=0;
+async function monVer(i){MONIT_I=Number(i)||0;var m=MONIT&&MONIT[MONIT_I];if(m&&!m.datos){m.datos=await monLeer(m.nombre);}pintarNoticias();}
+function monFechaDe(n){var s=n.replace(/^mon-|\.json$/g,'');return s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8);}
+function monDoc(d){
+  // El mail se muestra aislado (iframe sin scripts); los links abren en otra pestaña
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank"><style>body{font-family:Segoe UI,Arial,sans-serif;font-size:14px;color:#1A1916;margin:12px;background:#fff}img{max-width:100%;height:auto}</style></head><body>'+String(d&&d.html||'')+'</body></html>';
+}
+function monitoreoHTML(){
+  if(!esEduReal()||!MONIT||!MONIT.length)return '';
+  var m=MONIT[MONIT_I]||MONIT[0], d=m.datos;
+  var sel=MONIT.length>1?'<select class="fsel" style="font-size:12px" onchange="monVer(this.value)">'+MONIT.map(function(x,i){return '<option value="'+i+'"'+(i===MONIT_I?' selected':'')+'>'+fmtDate(monFechaDe(x.nombre))+(i===0?' (último)':'')+'</option>';}).join('')+'</select>':'';
+  return '<div class="card" style="margin-top:12px"><div class="cardh"><div class="cardht">📡 Noticias de Monitoreo</div><div style="display:flex;gap:8px;align-items:center;font-size:11px;color:var(--tx3)">'+(d?escHtml((d.de||'')+' · '+fmtDate(String(d.fecha||'').slice(0,10))):'')+sel+'</div></div>'
+    +(d?'<div style="font-size:13px;font-weight:600;margin-bottom:6px">'+escHtml(d.asunto||'')+'</div><iframe id="mon-frame" sandbox="allow-popups allow-popups-to-escape-sandbox" style="width:100%;height:460px;border:1px solid var(--brd);border-radius:var(--rs);background:#fff" title="Monitoreo ATIS"></iframe>'
+      :'<div class="empty">Cargando…</div>')+'</div>';
+}
 // ─── EN ESPERA (frena el reloj del plazo) ──────────────────────────────────
 // Cuando Legal necesita algo del solicitante, de otra área o de un tercero, el ticket pasa a "en espera":
 // no cuenta como vencido y, al retomarlo, el deadline se corre los días hábiles que estuvo esperando.
