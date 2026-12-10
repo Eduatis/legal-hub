@@ -1450,7 +1450,7 @@ function mantenerSesion(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261210-2';
+var HUB_BUILD='20261210-3';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -6179,6 +6179,8 @@ async function cargarMails(interactivo){
       var u2='https://graph.microsoft.com/v1.0/me/mailFolders/sentitems/messages?$top=100&$select=conversationId,sentDateTime&$filter=sentDateTime ge '+desde+'&$orderby=sentDateTime desc',p2=0;
       while(u2&&p2<4){var d2=await mailGet(u2,token);(d2.value||[]).forEach(function(m){if(!env[m.conversationId]||m.sentDateTime>env[m.conversationId])env[m.conversationId]=m.sentDateTime;});u2=d2['@odata.nextLink']||null;p2++;}
     }catch(e){console.warn('sentitems',e);}
+    // Nunca mostrar el Monitoreo ni los newsletters de Juan Pablo (son informativos, no se responden)
+    msgs=msgs.filter(function(m){return !esMailInformativo(m);});
     MAILS_LEIDOS=msgs.length;
     // Una tarjeta por conversación (el último mail recibido)
     var porConv={};
@@ -6235,6 +6237,12 @@ function oraciones(tx){
     if(s.length<18||s.length>500)return false;
     return !/^(hola|buen(os|as)? (dia|tarde|noche)s?|estimad[oa]s?|querid[oa]s?|hi|hello|dear|gracias|muchas gracias|saludos)\b[^.?!]{0,40}[,.!]?$/i.test(normTx(s));
   });
+}
+function esMailInformativo(m){
+  var de=((m.from&&m.from.emailAddress&&m.from.emailAddress.address)||'').toLowerCase(), as=normTx(m.subject), pv=normTx(m.bodyPreview);
+  if(/\bmonitoreo\b/.test(as))return true;
+  var esJP=/^(juanpablo\.blanco@|jpblancoz@)/.test(de);
+  return esJP&&(/^(fw|fwd|rv|re: ?fw)\s*:/.test(as)||/newsletter|boletin|novedades|noticias|monitoreo|resumen semanal|news/.test(as)||/jpblancoz@/.test(pv));
 }
 function analizarMail(m,n,noLeidos,respondidoTs,cuerpo){
   var yo=(currentUser.email||'').toLowerCase(), dominio=yo.split('@')[1]||'';
