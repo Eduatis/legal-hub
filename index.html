@@ -1450,7 +1450,7 @@ function mantenerSesion(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261210-3';
+var HUB_BUILD='20261210-4';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -6238,12 +6238,14 @@ function oraciones(tx){
     return !/^(hola|buen(os|as)? (dia|tarde|noche)s?|estimad[oa]s?|querid[oa]s?|hi|hello|dear|gracias|muchas gracias|saludos)\b[^.?!]{0,40}[,.!]?$/i.test(normTx(s));
   });
 }
-function esMailInformativo(m){
-  var de=((m.from&&m.from.emailAddress&&m.from.emailAddress.address)||'').toLowerCase(), as=normTx(m.subject), pv=normTx(m.bodyPreview);
+// Monitoreo y newsletters de Juan Pablo: informativos, nunca van a "mails a responder".
+// Un FW común de Juan Pablo (ej. BOD, Compliance) sí aparece.
+function esInformativoTx(de,asunto){
+  var as=normTx(asunto); de=String(de||'').toLowerCase();
   if(/\bmonitoreo\b/.test(as))return true;
-  var esJP=/^(juanpablo\.blanco@|jpblancoz@)/.test(de);
-  return esJP&&(/^(fw|fwd|rv|re: ?fw)\s*:/.test(as)||/newsletter|boletin|novedades|noticias|monitoreo|resumen semanal|news/.test(as)||/jpblancoz@/.test(pv));
+  return /juanpablo\.blanco@|jpblancoz@/.test(de)&&/newsletter|boletin|novedades/.test(as);
 }
+function esMailInformativo(m){return esInformativoTx((m.from&&m.from.emailAddress&&m.from.emailAddress.address)||'',m.subject);}
 function analizarMail(m,n,noLeidos,respondidoTs,cuerpo){
   var yo=(currentUser.email||'').toLowerCase(), dominio=yo.split('@')[1]||'';
   var nombreYo=normTx((currentUser.name||'').split(' ')[0]);
@@ -7338,7 +7340,7 @@ async function cargarMailsPend(){
   try{
     MAILS_PEND=(await getListItems(LIST_MAILSPEND)).map(function(i){var f=i.fields||{};return {id:i.id,asunto:f.Title||'(sin asunto)',de:f.Remitente||'',recibido:f.Recibido||'',mid:f.MensajeId||'',vista:f.Vista||'',estado:f.Estado||'',vip:f.Origen==='vip'};})
       // Los de management (sin bandera) se muestran una semana; los marcados con bandera, hasta que se saque la bandera
-      .filter(function(m){return (m.estado==='pendiente'||m.estado==='a_ticket')&&!(m.vip&&m.recibido&&(Date.now()-new Date(m.recibido))>7*864e5);})
+      .filter(function(m){return (m.estado==='pendiente'||m.estado==='a_ticket')&&!(m.vip&&m.recibido&&(Date.now()-new Date(m.recibido))>7*864e5)&&!(m.vip&&esInformativoTx(m.de,m.asunto));})
       .sort(function(a,b){return a.recibido<b.recibido?-1:1;});
   }catch(e){MAILS_PEND=null;}
   try{renderAvisosLegal();}catch(e){}
