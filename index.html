@@ -1450,7 +1450,7 @@ function mantenerSesion(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261210-5';
+var HUB_BUILD='20261211-1';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -1794,6 +1794,16 @@ async function syncAll(){
     else showToast('Datos actualizados');
   }catch(e){showToast('Error al conectar: '+e.message,true);console.error(e);}
   if(btn){btn.textContent='↻ Actualizar';btn.disabled=false;}
+  chequearDwight();
+}
+// Si Dwight (el script de la PC de Eduardo) no puede usar Claude, se avisa al Admin con un cartel fijo arriba
+async function chequearDwight(){
+  if(!currentUser||currentUser.perfil!=='Admin'||VER_COMO)return;
+  var e=null;try{e=await piaLeer('estado-dwight.json');}catch(x){}
+  var b=document.getElementById('dwight-alerta');
+  if(!e||e.ok!==false){if(b)b.remove();return;}
+  if(!b){b=document.createElement('div');b.id='dwight-alerta';b.style.cssText='position:sticky;top:0;z-index:600;background:#FEE2E2;color:#991B1B;padding:10px 16px;font-size:13px;border-bottom:1px solid #FCA5A5';document.body.insertBefore(b,document.body.firstChild);}
+  b.innerHTML='⚠️ <b>Dwight está frenado</b> desde el '+escHtml(String(e.ts||'').replace('T',' ').slice(0,16))+': '+escHtml(e.motivo||'')+' Abrí PowerShell en tu PC y corré <code>claude auth login</code>. Los pedidos pendientes se procesan solos al volver.';
 }
 
 // ─── FILTERS ────────────────────────────────────────────────────────────────
@@ -2702,8 +2712,8 @@ var PAIS_UI={AR:'🇦🇷 Argentina',UY:'🇺🇾 Uruguay',PY:'🇵🇾 Paraguay
 // "Visto": se guarda en este navegador (solo números de pedido y una marca de la última novedad, nada del contenido)
 function claveVisto(){return 'tkVisto:'+String((personaTk()||{}).email||'').toLowerCase();}
 function leerVistos(){try{return JSON.parse(localStorage.getItem(claveVisto())||'null');}catch(e){return null;}}
-function marcaNovedad(t){return [t.respTs||'',String(t.respuestaRaw||'').length,t.cierreTs||'',t.esperaDesde||''].join('|');}
-function tieneNovedad(t){return !!(tieneResp(t)||t.cierreTs||t.esperaDesde);}
+function marcaNovedad(t){return [t.respTs||'',histSolicitante(t.respuestaRaw).length,t.cierreTs||'',t.esperaDesde||''].join('|');}
+function tieneNovedad(t){return !!(tieneResp(t)||ultimoAvanceSol(t)||t.cierreTs||t.esperaDesde);}
 function noVisto(t,vistos){
   if(!tieneNovedad(t))return false;
   if(!vistos){var ts=t.respTs||t.cierreTs||t.esperaDesde||'';return !!ts&&(Date.now()-new Date(ts))<14*864e5;}
@@ -2777,6 +2787,67 @@ function bloqueVencenSol(base){
     +(arr.length>6?'<div style="font-size:11px;color:var(--tx3);margin-top:4px">y '+(arr.length-6)+' más en la lista de abajo</div>':'')
     +'</div>';
 }
+// ─── Tickets que cargó Dwight (carpeta "→ Ticket Legal" o reenvío con #ticketlegal): el responsable confirma o corrige ───
+function dwightPendiente(t){var h=String(t.respuestaRaw||'');return t.estado!=='Resuelto'&&/🤖 El asistente leyó/.test(h)&&!/✔️ Datos de Dwight/.test(h);}
+var STOP_DUP={adenda:1,contrato:1,sitio:1,atis:1,group:1,para:1,sobre:1,desde:1,con:1,por:1,del:1,los:1,las:1,una:1,que:1,revisar:1};
+function palabrasDup(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').split(/[^a-z0-9]+/).filter(function(w){return w.length>=4&&!STOP_DUP[w];});}
+function codigosSitio(t){return (String(t.sitioRaw||'')+' '+String(t.asuntoRaw||'')).toUpperCase().match(/ATIS-[A-Z]{3}-\d{3,5}|AG\d{4,6}/g)||[];}
+function posiblesDuplicados(t){
+  var cs=codigosSitio(t), pw=palabrasDup(t.asuntoRaw);
+  return tickets.filter(function(o){
+    if(o.id===t.id||o.estado==='Resuelto')return false;
+    var co=codigosSitio(o);if(cs.length&&co.some(function(c){return cs.indexOf(c)>=0;}))return true;
+    var po=palabrasDup(o.asuntoRaw);if(pw.length<2||po.length<2)return false;
+    var com=pw.filter(function(w){return po.indexOf(w)>=0;}).length;return com/Math.min(pw.length,po.length)>=0.6;
+  }).slice(0,3);
+}
+function cajaDwightHTML(t,respNames){
+  var dups=posiblesDuplicados(t), e=escHtml;
+  var dato=function(l,v){return v?'<span style="white-space:nowrap">'+l+' <b>'+v+'</b></span>':'';};
+  var h='<div style="margin-top:8px;padding:10px 12px;border-radius:var(--rs);background:#F3E8FF;border:1px solid #D8B4FE;font-size:12px">'
+    +'<div style="font-weight:700;color:#6B21A8;margin-bottom:4px">'+dwightAv(16)+'Lo cargó Dwight — ¿está bien?</div>'
+    +'<div style="display:flex;gap:10px;flex-wrap:wrap;color:#3B0764">'+[dato('Solicitante:',e(nombreSolicitante(t))),dato('Responsable:',e(respNames[t.resp]||t.resp)),dato('País:',e(paisTicket(t)||'—')),dato('Sitio:',e(t.sitioRaw||'—')),dato('🎯 Estimado:',t.deadline?fmtDate(t.deadline):'—'),dato('⛔ Venc. real:',t.venc?fmtDate(t.venc):'no'),dato('Urgencia:',e(t.urgenciaRaw||'—'))].filter(Boolean).join(' · ')+'</div>';
+  if(dups.length)h+='<div style="margin-top:6px;padding:6px 8px;border-radius:6px;background:var(--am-bg);color:var(--am-tx)">⚠️ Parece el mismo tema que '+dups.map(function(o){return '<b>'+o.num+'</b> ('+e(String(o.asuntoRaw).slice(0,60))+')';}).join(', ')+'</div>';
+  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'
+    +'<button class="btnp" style="padding:4px 10px;font-size:12px;background:#7C3AED;border-color:#7C3AED" data-tid="'+t.id+'" onclick="confirmarDwight(this.dataset.tid,this)">✅ Está bien</button>'
+    +'<button class="btns" style="padding:4px 10px;font-size:12px" data-tid="'+t.id+'" onclick="corregirDwight(this.dataset.tid)">✏️ Corregir</button>'
+    +dups.map(function(o){return '<button class="btns" style="padding:4px 10px;font-size:12px" data-tid="'+t.id+'" data-otro="'+o.id+'" onclick="unificarDuplicado(this.dataset.tid,this.dataset.otro,this)">🔗 Es duplicado de '+o.num+'</button>';}).join('')
+    +'</div></div>';
+  return h;
+}
+async function confirmarDwight(id,btn,silencioso){
+  var t=tickets.find(function(x){return x.id===id;});if(!t)return;
+  if(btn)btn.disabled=true;
+  var f={Respuesta:(t.respuestaRaw?t.respuestaRaw+'\n\n':'')+selloAhora()+' ✔️ Datos de Dwight revisados por '+((legalUser(currentUser.ini)||currentUser).name||currentUser.ini)};
+  try{await updateListItem(LIST_TICKETS,t.id,f);t.respuestaRaw=f.Respuesta;t.respuesta=escHtml(f.Respuesta);if(!silencioso){showToast('✅ Confirmado');renderTickets();}}
+  catch(e){if(btn)btn.disabled=false;showToast('No se pudo guardar: '+e.message,true);}
+}
+function corregirDwight(id){
+  // Abre la gestión del ticket; al guardar cambios queda confirmado
+  DW_CORRIGIENDO=id;gestionarTicket(id);
+}
+var DW_CORRIGIENDO=null;
+async function unificarDuplicado(id,otroId,btn){
+  var t=tickets.find(function(x){return x.id===id;}), o=tickets.find(function(x){return x.id===otroId;});if(!t||!o)return;
+  if(!confirm('Se cierra '+numLimpio(t)+' como duplicado de '+numLimpio(o)+' (sin avisarle al solicitante) y se anota en los dos tickets. ¿Seguimos?'))return;
+  btn.disabled=true;var ahora=new Date().toISOString(), s=selloAhora();
+  try{
+    var ft={Estado:'Resuelto',FechaCierre:ahora,CierreAuto:null,Respuesta:(t.respuestaRaw?t.respuestaRaw+'\n\n':'')+s+' ✔️ Datos de Dwight revisados · 🔒 Duplicado de '+numLimpio(o)+': se sigue en ese ticket.\n\n'+s+' ✅ Cerrado: era el mismo pedido que '+numLimpio(o)+'.'};
+    var fo={Respuesta:(o.respuestaRaw?o.respuestaRaw+'\n\n':'')+s+' 🔒 Se unificó acá '+numLimpio(t)+' (mismo tema, cargado por Dwight).'+(t.linkMail?'':'')};
+    await updateListItem(LIST_TICKETS,t.id,ft);await updateListItem(LIST_TICKETS,o.id,fo);
+    t.estado='Resuelto';t.respuestaRaw=ft.Respuesta;t.respuesta=escHtml(ft.Respuesta);o.respuestaRaw=fo.Respuesta;o.respuesta=escHtml(fo.Respuesta);
+    showToast('🔗 '+numLimpio(t)+' cerrado como duplicado de '+numLimpio(o));renderTickets();
+  }catch(e){btn.disabled=false;showToast('No se pudo unificar: '+e.message,true);}
+}
+// Lo que ve el solicitante del historial: sin las notas internas de Legal (punteo, minuta, 🔒, notas automáticas de carga, delegaciones, pedidos de cierre).
+// Los avances escritos para el solicitante ("👁 Avance") sí se ven.
+var RX_HIST_INTERNO=/✔️ Datos de Dwight|📋 Punteo|📝 Minuta|🔒|🤖|🔧|📧 Asignado|🏖️|↩️|Pidió cerrar|Cierre no aprobado|⚠️ Posible duplicado/;
+function histSolicitante(raw){return String(raw||'').split(/\n\n+/).filter(function(b){b=b.trim();return b&&!RX_HIST_INTERNO.test(b);}).join('\n\n');}
+function ultimoAvanceSol(t){
+  var bs=String(t.respuestaRaw||'').split(/\n\n+/).filter(function(b){return /👁 Avance:/.test(b);});if(!bs.length)return null;
+  var b=bs[bs.length-1].trim(), m=b.match(/^\[([^\]·]*)/);
+  return {fecha:m?m[1].trim():'',txt:b.replace(/^\[[^\]]*\]\s*👁 Avance:\s*/,'')};
+}
 // Detalle de un pedido (solo lectura) con acceso directo a escribirle a Legal
 function verTicket(id){
   var t=tickets.find(function(x){return x.id===id;});if(!t)return;
@@ -2790,8 +2861,11 @@ function verTicket(id){
   if(t.esperaDesde&&t.estado!=='Resuelto')h+='<div style="margin-bottom:12px;padding:10px 12px;border-radius:var(--rs);background:var(--am-bg);color:var(--am-tx);font-size:12px">⏸ Legal está esperando información de <b>'+escHtml(t.esperaDe||'otra área')+'</b> desde el '+fechaCorta(t.esperaDesde)+'. Si te toca a vos, respondé con el botón de abajo.</div>';
   h+='<div style="background:var(--surf2);border-radius:var(--rs);padding:12px;margin-bottom:12px">'+ticketTimeline(t,false)+'</div>';
   if(t.esProyecto)h+='<div style="margin-bottom:12px"><div style="font-size:12px;font-weight:600;color:var(--tx2)">🧩 Etapas</div>'+timelineHitosHTML(t,false)+'</div>';
+  var av=ultimoAvanceSol(t);
+  if(av&&t.estado!=='Resuelto')h+=sec('👁 Último avance <span style="font-weight:400;color:var(--tx3)">· '+escHtml(av.fecha)+'</span>',escHtml(av.txt),'var(--bl-bg)');
   if(t.cuerpo)h+=sec('Lo que pediste',t.cuerpo);
-  if(t.respuesta)h+=sec('💬 Respuestas de Legal',t.respuesta,'var(--gr-bg)');
+  var hs=histSolicitante(t.respuestaRaw);
+  if(hs)h+=sec('💬 Historial de Legal',escHtml(hs),'var(--gr-bg)');
   // Cierre automático y reapertura
   if(t.estado!=='Resuelto'&&t.cierreAuto&&t.respTs&&!t.esperaDesde)h+='<div style="margin-bottom:12px;padding:8px 12px;border-radius:var(--rs);background:var(--surf2);font-size:12px;color:var(--tx2)">🗓 Si no necesitás nada más, se cierra solo el <b>'+fmtDate(String(t.cierreAuto).split('T')[0])+'</b>. Si hace falta seguir, escribile a Legal con el botón de abajo.</div>';
   var pendR=reaperturaPendiente(t);
@@ -3149,7 +3223,7 @@ async function armarMinuta(){
     return {tid:String(t.id),num:numLimpio(t),asunto:t.asuntoRaw,responsable:vacNombre(t.resp),resp_ini:t.resp,pais:paisTicket(t)||'',prioridad:t.urgenciaRaw||'',
       fecha_estimada:t.deadline||'',vencimiento_real:t.venc||'',estado:ETAPA_UI[etapaTicket(t)].lbl,en_espera_de:t.esperaDesde?t.esperaDe:'',
       resultado_punteo:r.res,nota_punteo:r.nota,semanas_sin_avance:rachaSinAvance(t.id,sem),proximo_paso_actual:t.prox||'',decision_requerida:t.dec||'',
-      para_management:!!t.pm,compromiso_minuta_anterior:c?{semana:c.sem,texto:c.txt,quien:c.quien,fecha:c.fecha}:null,historial_reciente:hist};
+      para_management:!!t.pm,solicitante:nombreSolicitante(t),historial_visible_solicitante:histSolicitante(t.respuestaRaw).slice(-800),compromiso_minuta_anterior:c?{semana:c.sem,texto:c.txt,quien:c.quien,fecha:c.fecha}:null,historial_reciente:hist};
   }).filter(Boolean);
   MIN.sem=sem;MIN.items=items;MIN.res=null;MIN.suf=sem+'-'+Date.now();
   var c=minutaOverlay();
@@ -3182,7 +3256,9 @@ function minutaRevisar(){
         +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px"><input type="checkbox" class="mn-upd" checked style="width:auto" title="Actualizar el ticket"><span class="mono" style="font-size:11px">'+escHtml(it.num)+'</span><b>'+escHtml(it.asunto)+'</b><span style="color:var(--tx3)">· '+escHtml(it.responsable)+'</span><span style="color:'+u.col+';font-weight:600">'+u.icon+' '+escHtml(it.resultado_punteo)+'</span>'+(cu?'<span style="color:'+cu[1]+';font-weight:600">· compromiso anterior: '+cu[0]+'</span>':'')+'</div>'
         +(it.compromiso_minuta_anterior?'<div style="font-size:12px;color:var(--tx3);margin-top:3px">📌 Se había comprometido: '+escHtml(it.compromiso_minuta_anterior.texto)+'</div>':'')
         +'<div style="display:grid;grid-template-columns:1fr;gap:6px;margin-top:6px"><textarea class="mn-res" style="min-height:44px" placeholder="Resumen / estado">'+escHtml(x.resumen||it.nota_punteo||'')+'</textarea>'
-        +'<div style="display:flex;gap:6px;flex-wrap:wrap"><input class="mn-prox" style="flex:3;min-width:220px" placeholder="Próximo paso" value="'+escHtml(x.proximo_paso||'')+'"><input class="mn-quien" style="flex:1;min-width:110px" placeholder="Quién" value="'+escHtml(x.quien||'')+'"><input class="mn-fecha" type="date" style="flex:1;min-width:130px" value="'+escHtml(/^\d{4}-\d{2}-\d{2}$/.test(x.fecha||'')?x.fecha:'')+'"></div></div>'
+        +'<div style="display:flex;gap:6px;flex-wrap:wrap"><input class="mn-prox" style="flex:3;min-width:220px" placeholder="Próximo paso" value="'+escHtml(x.proximo_paso||'')+'"><input class="mn-quien" style="flex:1;min-width:110px" placeholder="Quién" value="'+escHtml(x.quien||'')+'"><input class="mn-fecha" type="date" style="flex:1;min-width:130px" value="'+escHtml(/^\d{4}-\d{2}-\d{2}$/.test(x.fecha||'')?x.fecha:'')+'"></div>'
+        +'<textarea class="mn-sol" style="min-height:40px;background:var(--bl-bg)" placeholder="👁 Avance que ve el solicitante (vacío = no se publica nada)">'+escHtml(x.para_solicitante||'')+'</textarea>'
+        +'<div style="font-size:11px;color:var(--tx3);margin-top:-2px">👁 Esto lo ve '+escHtml(primerNombre(it.solicitante||'el solicitante'))+' en el Hub y en su #resumenlegal. Lo de arriba queda interno.</div></div>'
         +'<input type="hidden" class="mn-cum" value="'+escHtml(x.cumplio||'')+'"></div>';}).join('')
     +'<div class="field" style="margin-top:12px"><label>✅ Acuerdos de la reunión <span style="color:var(--tx3);font-weight:400">(uno por línea)</span></label><textarea id="mn-acu" style="min-height:70px">'+escHtml(lin(r.acuerdos))+'</textarea></div>'
     +'<div class="field"><label>📊 Para la reunión de management <span style="color:var(--tx3);font-weight:400">(uno por línea)</span></label><textarea id="mn-mgm" style="min-height:56px">'+escHtml(lin(r.para_management))+'</textarea></div>'
@@ -3208,7 +3284,7 @@ async function guardarMinuta(enviar,btn){
   var porIt={};MIN.items.forEach(function(i){porIt[i.tid]=i;});
   var items=Array.prototype.map.call(document.querySelectorAll('.mn-tk'),function(el){var it=porIt[el.dataset.tid];
     return {tid:it.tid,num:it.num,asunto:it.asunto,responsable:it.responsable,resultado:it.resultado_punteo,upd:el.querySelector('.mn-upd').checked,
-      resumen:el.querySelector('.mn-res').value.trim(),proximo_paso:el.querySelector('.mn-prox').value.trim(),quien:el.querySelector('.mn-quien').value.trim(),fecha:el.querySelector('.mn-fecha').value,cumplio:el.querySelector('.mn-cum').value};});
+      resumen:el.querySelector('.mn-res').value.trim(),sol:(el.querySelector('.mn-sol')||{value:''}).value.trim(),proximo_paso:el.querySelector('.mn-prox').value.trim(),quien:el.querySelector('.mn-quien').value.trim(),fecha:el.querySelector('.mn-fecha').value,cumplio:el.querySelector('.mn-cum').value};});
   var lineas=function(id){return document.getElementById(id).value.split('\n').map(function(s){return s.trim();}).filter(Boolean);};
   var d={semana:MIN.sem,titular:document.getElementById('mn-tit').value.trim(),acuerdos:lineas('mn-acu'),para_management:lineas('mn-mgm'),items:items};
   if(!confirm((enviar?'Se va a mandar la minuta a '+para.length+' persona(s)':'Se guarda la minuta sin enviar')+' y se actualizan '+items.filter(function(x){return x.upd;}).length+' tickets. ¿Seguimos?'))return;
@@ -3218,6 +3294,7 @@ async function guardarMinuta(enviar,btn){
     var prox=x.proximo_paso+(x.quien?' — '+x.quien:'')+(x.fecha?' (para el '+fmtDate(x.fecha)+')':'');
     var f={};if(x.resumen)f.Novedad=x.resumen;if(x.proximo_paso)f.ProximoPaso=prox;
     f.Respuesta=(t.respuestaRaw?t.respuestaRaw+'\n\n':'')+selloAhora()+' 📝 Minuta punteo S'+(MIN.sem.split('-S')[1]||'')+': '+(x.resumen||'(sin resumen)')+(x.proximo_paso?' → Próximo paso: '+prox:'');
+    if(x.sol&&t.estado!=='Resuelto')f.Respuesta+='\n\n'+selloAhora()+' 👁 Avance: '+x.sol;
     try{await updateListItem(LIST_TICKETS,t.id,f);t.respuestaRaw=f.Respuesta;if(f.Novedad)t.nov=f.Novedad;if(f.ProximoPaso)t.prox=f.ProximoPaso;}catch(e){err++;console.warn('minuta ticket',e);}
   }
   try{
@@ -4229,7 +4306,7 @@ function tieneResp(t){
   var h=String(t.respuestaRaw||'');if(!h)return false;
   // Tampoco cuentan las notas del punteo semanal (📋 Punteo / 📝 Minuta), las notas internas (🔒) ni los pedidos de cierre:
   // son registros del equipo, no una devolución al solicitante.
-  return h.split(/\n\n+/).some(function(b){b=b.trim();return b&&!/· auto\]|📧|🤖|⏸|▶|🏖️|↩️|✅ Cierre|🗓|🔁|📣|📋 Punteo|📝 Minuta|🔒|Pidió cerrar|Cierre no aprobado/.test(b);});
+  return h.split(/\n\n+/).some(function(b){b=b.trim();return b&&!/· auto\]|📧|🤖|⏸|▶|🏖️|↩️|✅ Cierre|🗓|🔁|📣|📋 Punteo|📝 Minuta|👁 Avance|⚠️ Posible duplicado|✔️ Datos de Dwight|🔒|Pidió cerrar|Cierre no aprobado/.test(b);});
 }
 function ticketTimeline(t,compacto){
   // Los tickets simples no llevan timeline de etapas: solo cuándo se creó (y cuándo se cerró). El timeline completo es para los complejos.
@@ -5247,7 +5324,7 @@ function renderTickets(){
   var fe=esSol?'':val('tickets-estado'),fr=val('tickets-resp'),fp=val('tickets-prio'),fs=val('tickets-solic'),fet=val('tickets-etapa'),fv=val('tickets-venc');
   var extra=typeof TK_EXTRA!=='undefined'?TK_EXTRA:'';
   var list=base.filter(function(t){return (!fe||t.estado===fe)&&(!fr||t.resp===fr)&&(!fp||t.urgencia===fp)&&(!fs||t.email===fs)&&(!fet||etapaTicket(t)===fet)&&(!fv||vencBucket(t)===fv)
-    &&(extra!=='estancado'||esEstancado(t))&&(extra!=='vence7'||['hoy','manana','semana'].indexOf(vencBucket(t))>=0)&&(extra!=='pm'||t.pm)&&(extra!=='nuevos'||TK_NUEVOS_IDS.indexOf(String(t.id))>=0)&&(extra!=='h24'||esReciente(t))&&(extra!=='h48'||esReciente48(t))&&(extra!=='rojo'||(t.venc&&t.estado!=='Resuelto'&&!t.respTs&&daysTo(t.venc)<=rojoDesde(t)))&&(!fpa||(fpa==='sin'?!paisTicket(t):paisTicket(t)===fpa));});
+    &&(extra!=='estancado'||esEstancado(t))&&(extra!=='vence7'||['hoy','manana','semana'].indexOf(vencBucket(t))>=0)&&(extra!=='pm'||t.pm)&&(extra!=='nuevos'||TK_NUEVOS_IDS.indexOf(String(t.id))>=0)&&(extra!=='dwight'||dwightPendiente(t))&&(extra!=='h24'||esReciente(t))&&(extra!=='h48'||esReciente48(t))&&(extra!=='rojo'||(t.venc&&t.estado!=='Resuelto'&&!t.respTs&&daysTo(t.venc)<=rojoDesde(t)))&&(!fpa||(fpa==='sin'?!paisTicket(t):paisTicket(t)===fpa));});
   var q=val('tickets-q').trim().toLowerCase();
   if(q)list=list.filter(function(t){return [t.num,t.asuntoRaw,t.cuerpoRaw,t.sitioRaw,catDeTicket(t),nombreSolicitante(t)].join(' ').toLowerCase().indexOf(q)>=0;});
   ordenarTickets(list,esSol?'recientes':(val('tickets-orden')||'deadline'));
@@ -5262,9 +5339,11 @@ function renderTickets(){
     return;
   }
   // Filtros especiales que vienen del tablero (no tienen selector propio)
-  var chip=extra?'<div style="margin-bottom:10px"><span class="badge" style="background:var(--bl-bg);color:var(--bl);cursor:pointer;padding:4px 10px" onclick="TK_EXTRA=\'\';renderTickets()">Filtro: '+(extra==='estancado'?'⏸ Estancados':extra==='pm'?'📊 Para management':extra==='rojo'?'⛔ Vencimientos reales en zona roja':extra==='nuevos'?'🆕 Nuevos desde tu último ingreso':extra==='h24'?'🆕 Creados '+lblRecientes()+' (todos los estados, el más nuevo primero)':extra==='h48'?'🆕 Creados en las últimas 48 h hábiles (desde '+fmtCorte48()+', todos los estados, el más nuevo primero)':'Vencen en los próximos 7 días')+' ✕</span></div>':'';
+  var chip=extra?'<div style="margin-bottom:10px"><span class="badge" style="background:var(--bl-bg);color:var(--bl);cursor:pointer;padding:4px 10px" onclick="TK_EXTRA=\'\';renderTickets()">Filtro: '+(extra==='dwight'?'🤖 Cargados por Dwight, a confirmar':extra==='estancado'?'⏸ Estancados':extra==='pm'?'📊 Para management':extra==='rojo'?'⛔ Vencimientos reales en zona roja':extra==='nuevos'?'🆕 Nuevos desde tu último ingreso':extra==='h24'?'🆕 Creados '+lblRecientes()+' (todos los estados, el más nuevo primero)':extra==='h48'?'🆕 Creados en las últimas 48 h hábiles (desde '+fmtCorte48()+', todos los estados, el más nuevo primero)':'Vencen en los próximos 7 días')+' ✕</span></div>':'';
   if(extra==='h24'||extra==='h48')list.sort(function(a,b){return String(a.creadoTs)<String(b.creadoTs)?1:-1;});
   else{var nRec=base.filter(esReciente).length;chip='<div style="margin-bottom:10px"><span class="badge" style="background:var(--bl);color:#fff;cursor:pointer;padding:5px 12px;font-size:12px'+(nRec?'':';opacity:.55')+'" onclick="verRecientes()">🆕 Creados '+lblRecientes()+' ('+nRec+')</span></div>'+chip;}
+  var nDw=base.filter(dwightPendiente).length;
+  if(nDw&&extra!=='dwight')chip='<div style="margin-bottom:10px"><span class="badge" style="background:#7C3AED;color:#fff;cursor:pointer;padding:5px 12px;font-size:12px" onclick="TK_EXTRA=\'dwight\';renderTickets()">🤖 '+nDw+' cargado'+(nDw>1?'s':'')+' por Dwight para confirmar</span></div>'+chip;
   if(!list.length){el.innerHTML=chip+'<div class="card"><div class="empty">Sin tickets para este filtro</div></div>';return;}
   var respNames={};usersInGroup('Legal').forEach(function(u){respNames[u.ini]=u.name;});
   el.innerHTML=chip+list.map(function(t){
@@ -5294,7 +5373,9 @@ function renderTickets(){
     if(t.esperaDesde&&t.estado!=='Resuelto')h+='<div style="font-size:12px;margin-top:3px;color:var(--am-tx)">⏸ En espera de '+escHtml(t.esperaDe)+' desde '+fmtDate(t.esperaDesde)+' — la fecha estimada no corre</div>';
     if(t.bloq)h+='<div style="font-size:11px;margin-top:3px;color:var(--am-tx)">⚠️ Requiere: '+t.bloq+'</div>';
     if(t.cuerpo)h+='<div style="font-size:12px;color:var(--tx3);margin-top:6px;line-height:1.5">'+t.cuerpo.substring(0,140)+(t.cuerpo.length>140?'…':'')+'</div>';
-    if(t.respuesta)h+='<div style="font-size:12px;margin-top:6px;padding:6px 10px;background:var(--gr-bg);color:var(--gr-tx);border-radius:var(--rs);line-height:1.5;white-space:pre-wrap">💬 '+t.respuesta+'</div>';
+    if(puedeGestionar&&dwightPendiente(t))h+=cajaDwightHTML(t,respNames);
+    var respV=esSolicitanteTk()?escHtml(histSolicitante(t.respuestaRaw)):t.respuesta;
+    if(respV)h+='<div style="font-size:12px;margin-top:6px;padding:6px 10px;background:var(--gr-bg);color:var(--gr-tx);border-radius:var(--rs);line-height:1.5;white-space:pre-wrap">💬 '+respV+'</div>';
     if(t.esProyecto)h+=timelineHitosHTML(t,puedeGestionar&&t.estado!=='Resuelto');
     h+=ticketTimeline(t,true);
     h+='</div>';
@@ -5956,7 +6037,9 @@ async function guardarGestionTicket(){
       Object.assign(fields,avisoCritico({resp:fields.Responsable||t.resp,asunto:tAv.asuntoRaw,solicitante:nombreSolicitante(t),sector:sectorSolicitante(t),desc:t.cuerpoRaw}));aviso='critico';
     }
     await updateListItem(LIST_TICKETS,editingTicketId,fields);
+    var idDw=DW_CORRIGIENDO===editingTicketId?editingTicketId:null;DW_CORRIGIENDO=null;
     await syncAll();
+    if(idDw){var tDw=tickets.find(function(x){return x.id===idDw;});if(tDw&&dwightPendiente(tDw)){await confirmarDwight(idDw,null,true);renderTickets();}}
     closeFormTicket();
     if(aviso==='pedido'){showToast('🔒 Es crítico o tiene vencimiento real: le pedimos el OK a '+primerNombre((legalUser(adminIni())||{}).name||'Eduardo')+' para cerrarlo',false,5500);}else
     showToast('Ticket actualizado: '+estado+(aviso==='cierre'||aviso==='respuesta'?(tAv.email?' — le avisamos a '+primerNombre(nombreSolicitante(t))+' por mail':''):aviso==='critico'?' — aviso de crítico enviado':''),false,4500);
@@ -6776,7 +6859,9 @@ function citaHTML(txt){return {html:'<div style="border-left:3px solid #1B4FD8;b
 // Segundo aviso (Aviso2*): el flujo lo manda junto con el primero y no lo borra; por eso cada aviso nuevo lo deja vacío salvo que se use
 function camposAviso(tipo,para,asunto,cuerpo,teams,cc){return {AvisoTipo:tipo,AvisoPara:para||'',AvisoCC:cc||'',AvisoAsunto:String(asunto).slice(0,250),AvisoCuerpo:cuerpo,AvisoTeams:teams||'',Aviso2Para:'',Aviso2CC:'',Aviso2Asunto:'',Aviso2Cuerpo:''};}
 // Cierre automático: 5 días hábiles después de la devolución, salvo crítico, alta, vencimiento real o complejo
-function elegibleCierreAuto(t,urg){urg=urg||t.urgenciaRaw;return urg!=='Crítica'&&urg!=='Alta'&&!t.venc&&!t.esProyecto;}
+// 11/12/2026: Eduardo lo apagó ("por ahora sacámoslo"). Para volver a prenderlo, poner CIERRE_AUTO_ON=true.
+var CIERRE_AUTO_ON=false;
+function elegibleCierreAuto(t,urg){urg=urg||t.urgenciaRaw;return CIERRE_AUTO_ON&&urg!=='Crítica'&&urg!=='Alta'&&!t.venc&&!t.esProyecto;}
 function fechaCierreAuto(t,urg){return elegibleCierreAuto(t,urg)?sumarDiasHabiles(new Date(),5)+'T00:00:00Z':null;}
 // Aviso al solicitante: Legal le respondió (con el comentario, si hay) o cerró el pedido
 function avisoSolicitante(t,tipo,comentario,cierreAuto){
@@ -6787,7 +6872,7 @@ function avisoSolicitante(t,tipo,comentario,cierreAuto){
     titulo='Cerramos tu pedido '+num;
     lineas.push('Hola '+sol+', '+primerNombre(quien)+' dio por resuelto tu pedido “'+t.asuntoRaw+'”.');
     if(comentario){lineas.push('Comentario de '+primerNombre(quien)+':');lineas.push(citaHTML(comentario));}
-    lineas.push('Si necesitás retomarlo, entrá al pedido en el Hub y tocá “🔄 Reabrir”.');
+    lineas.push('¿No quedó resuelto o hay que revisarlo? Tocá el botón de abajo, contanos por qué y lo reabrimos.');
   }else{
     titulo=primerNombre(quien)+' respondió tu pedido '+num;
     lineas.push('Hola '+sol+', '+primerNombre(quien)+' te dio una respuesta sobre “'+t.asuntoRaw+'”.');
@@ -6796,7 +6881,7 @@ function avisoSolicitante(t,tipo,comentario,cierreAuto){
     if(cierreAuto)lineas.push('Si no necesitás nada más, no hace falta que hagas nada: el pedido se cierra solo el '+fmtDate(cierreAuto.split('T')[0])+'. Si necesitás seguir, escribile a '+primerNombre(quien)+' desde el pedido en el Hub.');
   }
   var yo=legalUser(currentUser.ini)||{};
-  return camposAviso(tipo,t.email,(tipo==='cierre'?'✅ ':'💬 ')+titulo+' — '+t.asuntoRaw,mailHTML(titulo,lineas,'Ver mi pedido',linkTicket(t.id),yo.email?'Aviso automático del Legal Hub. Si respondés este mail, le llega a '+primerNombre(yo.name)+'.':''),'',yo.email||'');
+  return camposAviso(tipo,t.email,(tipo==='cierre'?'✅ ':'💬 ')+titulo+' — '+t.asuntoRaw,mailHTML(titulo,lineas,tipo==='cierre'?'🔄 Pedir que se reabra':'Ver mi pedido',tipo==='cierre'?linkTicket(t.id)+'&reabrir=1':linkTicket(t.id),yo.email?'Aviso automático del Legal Hub. Si respondés este mail, le llega a '+primerNombre(yo.name)+'.':''),'',yo.email||'');
 }
 // Aviso a Legal: ticket crítico (mail + Teams al responsable y al Admin)
 function avisoCritico(datos){
@@ -7495,14 +7580,17 @@ function renderAvisosLegal(){
 // Se guarda al cargar porque el login de Microsoft vuelve sin los parámetros de la URL.
 try{var _pm=/[?&]pia=(\d+)/.exec(location.search);if(_pm){sessionStorage.setItem('hubPia',_pm[1]);history.replaceState(null,'',location.pathname);}}catch(e){}
 try{if(/[?&]vac=1/.test(location.search)){sessionStorage.setItem('hubVac','1');history.replaceState(null,'',location.pathname);}}catch(e){}
-try{var _tkm=/[?&]tk=([^&]+)/.exec(location.search);if(_tkm){sessionStorage.setItem('hubTk',decodeURIComponent(_tkm[1]));history.replaceState(null,'',location.pathname);}}catch(e){}
+try{var _tkm=/[?&]tk=([^&]+)/.exec(location.search);if(_tkm){sessionStorage.setItem('hubTk',decodeURIComponent(_tkm[1]));if(/[?&]reabrir=1/.test(location.search))sessionStorage.setItem('hubReabrir','1');history.replaceState(null,'',location.pathname);}}catch(e){}
 function abrirTicketDeURL(){
   var id='';try{id=sessionStorage.getItem('hubTk')||'';sessionStorage.removeItem('hubTk');}catch(e){}
   if(!id)return;
   var t=tickets.find(function(x){return String(x.id)===id;});
   goTo('tickets',document.getElementById('nav-tickets'));
   if(!t){showToast('No encontré ese pedido (puede que no tengas acceso)',true);return;}
-  if(currentUser.perfil==='Admin'||legalUser(currentUser.ini))gestionarTicket(t.id);else verTicket(t.id);
+  var reab=false;try{reab=sessionStorage.getItem('hubReabrir')==='1';sessionStorage.removeItem('hubReabrir');}catch(e){}
+  if(currentUser.perfil==='Admin'||legalUser(currentUser.ini))gestionarTicket(t.id);
+  else if(reab&&t.estado==='Resuelto'&&!reaperturaPendiente(t)){verTicket(t.id);abrirReabrir(t.id);}
+  else verTicket(t.id);
 }
 
 // ─── VACACIONES DEL EQUIPO LEGAL ────────────────────────────────────────────
