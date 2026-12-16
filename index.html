@@ -1450,7 +1450,7 @@ function mantenerSesion(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261211-2';
+var HUB_BUILD='20261216-1';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -3129,6 +3129,13 @@ function pintarPunteo(){
       +(function(){var c=compromisoAnterior(t.id,PUN.sem);return c?'<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--brd)">📌 <b>Compromiso de la minuta '+escHtml(c.sem.split('-S')[1]||c.sem)+':</b> '+escHtml(c.txt)+(c.quien?' — '+escHtml(c.quien):'')+(c.fecha?' · para el '+fmtDate(c.fecha):'')+' <span style="color:var(--tx3)">¿se cumplió?</span></div>':'';})()+'</div>'
     +'<div class="field" style="margin-top:12px"><label>Nota de esta semana <span style="color:var(--tx3);font-weight:400">(qué pasó / qué falta — queda en el historial del ticket)</span></label><textarea id="punteo-nota" style="min-height:70px">'+escHtml(r?r.nota:'')+'</textarea></div>'
     +'<div class="field"><label>Próximo paso <span style="color:var(--tx3);font-weight:400">(qué sigue, quién y para cuándo — se guarda en el ticket)</span></label><input id="punteo-prox" value="'+escHtml(t.prox||'')+'" placeholder="Ej: Camila manda la adenda al propietario el jueves"></div>'
+    +(currentUser.perfil==='Admin'&&!SIMULA&&!VER_COMO&&t.estado!=='Resuelto'?(t.venc&&!t.deadline
+      ?'<div style="font-size:12px;color:var(--tx3);margin:-4px 0 10px">⛔ Tiene vencimiento real ('+fmtDate(t.venc)+'): esa fecha no se reprograma.</div>'
+      :'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin:-4px 0 12px;padding:8px 10px;border:1px dashed var(--brd2);border-radius:var(--rs)">'
+        +'<div class="field" style="margin:0;flex:0 0 160px"><label>🗓️ '+(t.deadline?'Reprogramar fecha estimada':'Poner fecha estimada')+'</label><input type="date" id="punteo-dead" value="'+(t.deadline||'')+'"></div>'
+        +'<div class="field" style="margin:0;flex:1;min-width:200px"><label>Motivo <span style="color:var(--tx3);font-weight:400">(opcional — lo ve el solicitante)</span></label><input id="punteo-dead-mot" placeholder="Ej: esperamos la firma del propietario"></div>'
+        +(vecesReprog(t)?'<div style="font-size:11px;color:var(--am-tx);width:100%">Ya se reprogramó '+vecesReprog(t)+(vecesReprog(t)>1?' veces':' vez')+' · fecha original: '+fechaOriginal(t)+'</div>':'')
+      +'</div>'):'')
     +(currentUser.perfil==='Admin'&&!SIMULA&&!VER_COMO?'<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:-4px 0 10px;cursor:pointer"><input type="checkbox" style="width:auto" '+(t.pm?'checked':'')+' data-tid="'+t.id+'" onchange="marcarPMPunteo(this.dataset.tid,this.checked)"> 📊 <b>Llevar a la reunión de management</b> <span style="color:var(--tx3)">(aparece en el Modo reunión)</span></label>':'')
     +(r?'<div style="font-size:12px;margin-bottom:8px;color:'+(PUN_UI[r.res]||{}).col+'">Ya punteado esta semana: '+((PUN_UI[r.res]||{}).icon||'')+' '+escHtml(r.res)+' — podés cambiarlo.</div>':'')
     +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
@@ -3138,6 +3145,14 @@ function pintarPunteo(){
     +'<div style="display:flex;justify-content:space-between;margin-top:12px"><button class="btns" onclick="moverPunteo(-1)"'+(PUN.i?'':' disabled')+'>⏮ Anterior</button>'
       +'<button class="btns" data-tid="'+t.id+'" onclick="cerrarPunteo();goTo(\'tickets\',document.getElementById(\'nav-tickets\'));gestionarTicket(this.dataset.tid)">✏️ Abrir ticket</button>'
       +'<button class="btns" onclick="moverPunteo(1)"'+(PUN.i<lista.length-1?'':' disabled')+'>Saltear ⏭</button></div>';
+}
+// ─── Reprogramar la fecha estimada (🎯 Deadline). El vencimiento real (⛔) no se mueve nunca. ───
+// Deja en el historial: fecha anterior → nueva, la fecha ORIGINAL (la primera que tuvo) y cuántas veces se reprogramó.
+function fechaOriginal(t){var m=String(t.respuestaRaw||'').match(/🗓️ Reprogramado[^\n]*?original: ([^)·]+?)(?: ·|\))/);return m?m[1]:(t.deadline?fmtDate(t.deadline):'');}
+function vecesReprog(t){return (String(t.respuestaRaw||'').match(/🗓️ Reprogramado/g)||[]).length;}
+function lineaReprog(t,nueva,motivo){
+  var n=vecesReprog(t)+1;
+  return selloAhora()+' 🗓️ Reprogramado: 🎯 fecha estimada '+fmtDate(t.deadline)+' → '+fmtDate(nueva)+' (original: '+fechaOriginal(t)+(n>1?' · '+n+'ª reprogramación':'')+')'+(motivo?'. Motivo: '+motivo:'');
 }
 function moverPunteo(d){var n=PUN.i+d;if(n<0||n>=PUN.lista.length)return;PUN.i=n;pintarPunteo();}
 async function guardarPunteo(res){
@@ -3153,7 +3168,13 @@ async function guardarPunteo(res){
       var ft={};
       if(nota&&(nota!==notaAntes||res!==resAntes)){ft.Respuesta=(t.respuestaRaw?t.respuestaRaw+'\n\n':'')+selloAhora()+' 📋 Punteo S'+(PUN.sem.split('-S')[1]||'')+' ('+(res==='Avanzó'?'✅ avanzó':'⏸ sin avance')+'): '+nota;if(res==='Avanzó')ft.Novedad=nota;}
       if(prox!==(t.prox||''))ft.ProximoPaso=prox;
-      if(Object.keys(ft).length){await updateListItem(LIST_TICKETS,t.id,ft);if(ft.Respuesta)t.respuestaRaw=ft.Respuesta;if(ft.Novedad)t.nov=ft.Novedad;if(ft.ProximoPaso!=null)t.prox=ft.ProximoPaso;}
+      var dEl=document.getElementById('punteo-dead'), nd=dEl?dEl.value:'';
+      if(dEl&&nd&&nd!==(t.deadline||'')){
+        var mot=(document.getElementById('punteo-dead-mot')||{}).value||'';
+        ft.Deadline=nd+'T00:00:00Z';
+        if(t.deadline){var hb=ft.Respuesta||t.respuestaRaw||'';ft.Respuesta=(hb?hb+'\n\n':'')+lineaReprog(t,nd,mot.trim());}
+      }
+      if(Object.keys(ft).length){await updateListItem(LIST_TICKETS,t.id,ft);if(ft.Respuesta)t.respuestaRaw=ft.Respuesta;if(ft.Novedad)t.nov=ft.Novedad;if(ft.ProximoPaso!=null)t.prox=ft.ProximoPaso;if(ft.Deadline)t.deadline=nd;}
     }
     if(r){await updateListItem(LIST_PUNTEO,r.id,fields);r.res=res;r.nota=nota;r.por=currentUser.ini;}
     else{var c=await createListItem(LIST_PUNTEO,fields);PUN.rows.push({id:c.id,sem:PUN.sem,tid:String(t.id),res:res,nota:nota,por:currentUser.ini});}
@@ -6010,7 +6031,8 @@ async function guardarGestionTicket(){
     if(estado==='Resuelto'&&t.estado!=='Resuelto')fields.FechaCierre=ahora;
     if(estado!=='Resuelto'&&t.estado==='Resuelto')fields.FechaCierre=null;
     // Deadline: solo Admin
-    if(esAdmin){var dl=document.getElementById('tk-deadline-edit').value;if(dl!==(t.deadline||''))fields.Deadline=dl?dl+'T00:00:00Z':null;}
+    if(esAdmin){var dl=document.getElementById('tk-deadline-edit').value;if(dl!==(t.deadline||'')){fields.Deadline=dl?dl+'T00:00:00Z':null;
+      if(t.deadline&&dl&&fields.VencimientoReal===undefined){var hb=fields.Respuesta!==undefined?fields.Respuesta:(t.respuestaRaw||'');fields.Respuesta=(hb?hb+'\n\n':'')+lineaReprog(t,dl,'');}}}
     // Proyecto y etapas
     var esProy=document.getElementById('tk-es-proyecto').checked;
     if(esProy!==!!t.esProyecto)fields.EsProyecto=esProy;
