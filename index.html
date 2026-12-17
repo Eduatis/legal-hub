@@ -1450,7 +1450,7 @@ function mantenerSesion(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261216-1';
+var HUB_BUILD='20261217-1';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -2853,26 +2853,72 @@ function verTicket(id){
   var t=tickets.find(function(x){return x.id===id;});if(!t)return;
   var eraNuevo=noVisto(t,leerVistos());
   if(eraNuevo){marcarVisto(t);setTimeout(renderTickets,0);}
-  var e=estadoAmigable(t), r=legalUser(t.resp)||{}, fx=fechasAmigables(t);
-  var sec=function(tit,body,bg){return '<div style="margin-bottom:12px"><div style="font-size:12px;font-weight:600;color:var(--tx2);margin-bottom:4px">'+tit+'</div><div style="font-size:13px;line-height:1.5;white-space:pre-wrap;padding:10px 12px;border-radius:var(--rs);background:'+(bg||'var(--surf2)')+'">'+body+'</div></div>';};
-  var h='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><span class="badge" style="background:'+e.bg+';color:'+e.col+';font-weight:600">'+e.icon+' '+escHtml(e.lbl)+'</span>'+prioBadge(t)+(t.esProyecto?'<span class="badge" style="background:var(--bl-bg);color:var(--bl)">🧩 Complejo</span>':'')+'</div>';
-  h+='<div style="font-size:16px;font-weight:600;margin-bottom:4px">'+t.asunto+'</div>';
-  h+='<div style="font-size:12px;color:var(--tx2);margin-bottom:12px">Para <b>'+escHtml(r.name||t.resp)+'</b> · cargado el '+fmtDate(t.fecha)+(fx?'<br>'+fx:'')+'</div>';
-  if(t.esperaDesde&&t.estado!=='Resuelto')h+='<div style="margin-bottom:12px;padding:10px 12px;border-radius:var(--rs);background:var(--am-bg);color:var(--am-tx);font-size:12px">⏸ Legal está esperando información de <b>'+escHtml(t.esperaDe||'otra área')+'</b> desde el '+fechaCorta(t.esperaDesde)+'. Si te toca a vos, respondé con el botón de abajo.</div>';
-  h+='<div style="background:var(--surf2);border-radius:var(--rs);padding:12px;margin-bottom:12px">'+ticketTimeline(t,false)+'</div>';
-  if(t.esProyecto)h+='<div style="margin-bottom:12px"><div style="font-size:12px;font-weight:600;color:var(--tx2)">🧩 Etapas</div>'+timelineHitosHTML(t,false)+'</div>';
-  var av=ultimoAvanceSol(t);
-  if(av&&t.estado!=='Resuelto')h+=sec('👁 Último avance <span style="font-weight:400;color:var(--tx3)">· '+escHtml(av.fecha)+'</span>',escHtml(av.txt),'var(--bl-bg)');
-  if(t.cuerpo)h+=sec('Lo que pediste',t.cuerpo);
-  var hs=histSolicitante(t.respuestaRaw);
-  if(hs)h+=sec('💬 Historial de Legal',escHtml(hs),'var(--gr-bg)');
-  // Cierre automático y reapertura
-  if(t.estado!=='Resuelto'&&t.cierreAuto&&t.respTs&&!t.esperaDesde)h+='<div style="margin-bottom:12px;padding:8px 12px;border-radius:var(--rs);background:var(--surf2);font-size:12px;color:var(--tx2)">🗓 Si no necesitás nada más, se cierra solo el <b>'+fmtDate(String(t.cierreAuto).split('T')[0])+'</b>. Si hace falta seguir, escribile a Legal con el botón de abajo.</div>';
-  var pendR=reaperturaPendiente(t);
-  if(t.estado==='Resuelto'&&pendR)h+='<div style="margin-bottom:12px;padding:10px 12px;border-radius:var(--rs);background:var(--bl-bg);color:var(--bl);font-size:12px">🔄 Pediste reabrirlo el '+fechaCorta(pendR)+'. En unos minutos queda reabierto.</div>';
-  else if(t.estado==='Resuelto')h+='<button class="btnp" style="width:100%;margin-bottom:8px;background:var(--am)" data-tid="'+t.id+'" onclick="abrirReabrir(this.dataset.tid)">🔄 Reabrir este pedido</button><div style="font-size:11px;color:var(--tx3);margin-bottom:12px;text-align:center">Si quedó algo pendiente: le avisamos a Legal con tu comentario.</div>';
-  h+='<button class="btnp" style="width:100%;margin-bottom:8px" data-tid="'+t.id+'" onclick="escribirSobreTicket(this.dataset.tid)">✉️ Escribirle a '+escHtml(String(r.name||'Legal').split(' ')[0])+' sobre este pedido</button>';
-  h+='<div style="font-size:11px;color:var(--tx3);margin-bottom:12px;text-align:center">Para agregar información o documentos. El número del pedido va en el asunto.</div>';
+  var e=estadoAmigable(t), r=legalUser(t.resp)||{}, E=escHtml;
+  var legal=(currentUser.perfil==='Admin'||!!legalUser(currentUser.ini))&&!VER_COMO, cerrado=t.estado==='Resuelto';
+  var caja=function(tit,body,extra){return '<div style="margin-bottom:10px;padding:12px 14px;border-radius:var(--rs);border:1px solid var(--brd);'+(extra||'')+'"><div style="font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--tx3);margin-bottom:6px">'+tit+'</div>'+body+'</div>';};
+  // Encabezado: qué asunto es
+  var h='<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px"><span class="badge" style="background:'+e.bg+';color:'+e.col+';font-weight:600">'+e.icon+' '+E(e.lbl)+'</span>'+prioBadge(t)+(t.esProyecto?'<span class="badge" style="background:var(--bl-bg);color:var(--bl)">🧩 Complejo</span>':'')+'</div>';
+  h+='<div style="font-size:17px;font-weight:700;line-height:1.3;margin-bottom:2px">'+t.asunto+'</div>';
+  h+='<div style="font-size:12px;color:var(--tx3);margin-bottom:12px">'+(legal?'De '+E(nombreSolicitante(t))+' → ':'Para ')+E(r.name||t.resp)+' · cargado el '+fmtDate(t.fecha)+'</div>';
+  if(legal&&dwightPendiente(t)){var rn={};usersInGroup('Legal').forEach(function(u){rn[u.ini]=u.name;});h+=cajaDwightHTML(t,rn)+'<div style="height:10px"></div>';}
+  // 1. Cuándo vence
+  var vb='';
+  if(cerrado)vb='<div style="font-size:15px;font-weight:600;color:var(--gr-tx)">✅ Resuelto'+(t.cierreTs?' el '+fechaCorta(t.cierreTs):'')+'</div>';
+  else{
+    var sm=semaforoTicket(t);
+    if(t.venc)vb='<div style="font-size:15px;font-weight:700;color:var(--rd-tx)">⛔ '+fmtDate(t.venc)+'</div><div style="font-size:12px;color:var(--tx2)">Vencimiento real, no se mueve'+(t.vencMotivo?' — '+E(t.vencMotivo):'')+'</div>';
+    else if(t.deadline)vb='<div style="font-size:15px;font-weight:700">🎯 '+fmtDate(t.deadline)+'</div><div style="font-size:12px;color:var(--tx2)">Fecha estimada de respuesta</div>';
+    else vb='<div style="font-size:13px;color:var(--tx3)">Sin fecha cargada</div>';
+    vb+='<div style="font-size:12px;font-weight:600;margin-top:4px;color:'+sm.col+'">'+sm.icon+' '+E(sm.lbl)+'</div>';
+    if(t.esperaDesde)vb+='<div style="font-size:12px;margin-top:4px;color:var(--am-tx)">⏸ Legal espera información de <b>'+E(t.esperaDe||'otra área')+'</b> desde el '+fechaCorta(t.esperaDesde)+' — mientras tanto la fecha no corre.</div>';
+  }
+  var cf=cadenaFechas(t);
+  if(cf.length)vb+='<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--brd2);font-size:12px;line-height:1.7">'+cf.map(function(c,i){return '<div'+(i===cf.length-1?' style="font-weight:600"':' style="color:var(--tx2)'+(i?'':'')+'"')+'>'+(i?'↳ ':'')+E(c.lbl)+': '+E(c.f)+(c.mot?' <span style="color:var(--tx3);font-weight:400">— '+E(c.mot)+'</span>':'')+'</div>';}).join('')+'</div>';
+  h+=caja('⏰ Cuándo vence',vb);
+  // 2. Qué se pidió (resumen) — el texto completo queda plegado
+  var rs=resumenPedido(t);
+  h+=caja('📝 Qué se pidió'+(legal?' <a href="#" style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--bl)" data-tid="'+t.id+'" onclick="event.preventDefault();editarResumen(this.dataset.tid)">✏️ '+(rs.manual?'editar resumen':'escribir resumen')+'</a>':''),
+    '<div style="font-size:14px;line-height:1.5">'+(rs.txt?E(rs.txt):'<span style="color:var(--tx3)">Sin descripción</span>')+'</div>'
+    +(t.cuerpo&&(rs.manual||String(t.cuerpoRaw).length>260)?'<details style="margin-top:6px"><summary style="font-size:12px;color:var(--bl);cursor:pointer">Ver pedido completo</summary><div style="font-size:12px;line-height:1.5;white-space:pre-wrap;margin-top:6px;color:var(--tx2)">'+t.cuerpo+'</div></details>':''));
+  // 3. En qué está (etapas de Legal + última novedad)
+  var ei=etapaLegal(t), nv=ultimaNovedadSol(t);
+  var st='<div style="display:flex;gap:3px;margin-bottom:8px">'+ETAPAS_LEGAL.map(function(n,i){
+      var on=i<=ei, act=i===ei, clk=legal&&!cerrado;
+      return '<div title="'+E(ETAPAS_DESC[i])+(clk?' — tocá para marcar esta etapa':'')+'" '+(clk?'data-tid="'+t.id+'" onclick="cambiarEtapa(this.dataset.tid,'+i+')" ':'')+'style="flex:1;min-width:0;text-align:center;'+(clk?'cursor:pointer':'')+'">'
+        +'<div style="height:6px;border-radius:3px;background:'+(on?(act?'var(--bl)':'var(--gr-tx)'):'var(--brd)')+'"></div>'
+        +'<div style="font-size:10px;margin-top:3px;line-height:1.15;color:'+(act?'var(--bl)':on?'var(--tx2)':'var(--tx3)')+';font-weight:'+(act?'700':'400')+'">'+E(n)+'</div></div>';}).join('')+'</div>';
+  st+='<div style="font-size:14px;font-weight:600">'+E(ETAPAS_DESC[ei])+'</div>';
+  if(nv)st+='<div style="font-size:13px;margin-top:6px;padding:8px 10px;border-radius:var(--rs);background:var(--bl-bg);white-space:pre-wrap">💬 '+E(nv.txt)+' <span style="font-size:11px;color:var(--tx3)">· '+E(nv.fecha)+'</span></div>';
+  if(legal&&t.prox&&!cerrado)st+='<div style="font-size:12px;margin-top:6px;color:var(--tx2)">➡️ <b>Próximo paso:</b> '+E(t.prox)+'</div>';
+  if(t.esProyecto&&(t.hitos||[]).length)st+=pipelineHTML(t.hitos,false);
+  if(legal&&!cerrado)st+='<div style="font-size:11px;color:var(--tx3);margin-top:6px">Tocá una etapa para actualizarla (podés sumar un comentario que ve el solicitante).</div>';
+  h+=caja('📍 En qué está',st);
+  // Acciones
+  if(legal){
+    var et=etapaTicket(t), b=function(fn,lbl){return '<button class="btns" style="font-size:12px;padding:5px 10px" data-tid="'+t.id+'" onclick="closeFormTicket();'+fn+'(this.dataset.tid)">'+lbl+'</button>';};
+    h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px">'
+      +(et==='nuevo'?b('tomarTicket','🙋 Tomar'):'')
+      +((et==='nuevo'||et==='tomado')&&!t.esperaDesde?b('abrirEspera','⏸ En espera'):'')
+      +(t.esperaDesde&&!cerrado?b('retomarTicket','▶ Retomar'):'')
+      +(et==='tomado'?b('marcarDevolucion','📤 Ya devolvimos'):'')
+      +(!cerrado&&!(t.cierreSolPor&&currentUser.perfil!=='Admin')?b('abrirCierreRapido',requiereOKCierre(t)?'🔒 Pedir cierre':'✅ Cerrar'):'')
+      +'<button class="btnp" style="font-size:12px;padding:5px 10px" data-tid="'+t.id+'" onclick="gestionarTicket(this.dataset.tid)">✏️ Gestionar</button></div>';
+  }else{
+    var pendR=reaperturaPendiente(t);
+    if(cerrado&&pendR)h+='<div style="margin-bottom:10px;padding:10px 12px;border-radius:var(--rs);background:var(--bl-bg);color:var(--bl);font-size:12px">🔄 Pediste reabrirlo el '+fechaCorta(pendR)+'. En unos minutos queda reabierto.</div>';
+    else if(cerrado)h+='<button class="btnp" style="width:100%;margin-bottom:8px;background:var(--am)" data-tid="'+t.id+'" onclick="abrirReabrir(this.dataset.tid)">🔄 Reabrir este pedido</button>';
+    h+='<button class="btnp" style="width:100%;margin-bottom:10px" data-tid="'+t.id+'" onclick="escribirSobreTicket(this.dataset.tid)">✉️ Escribirle a '+E(String(r.name||'Legal').split(' ')[0])+' (sumar info o documentos)</button>';
+  }
+  // Todo lo demás, plegado
+  var hs=legal?String(t.respuestaRaw||''):histSolicitante(t.respuestaRaw);
+  h+='<details style="margin-bottom:10px;border:1px solid var(--brd);border-radius:var(--rs);padding:8px 12px"><summary style="cursor:pointer;font-size:13px;font-weight:600">📜 Ver historial completo</summary>'
+    +'<div style="background:var(--surf2);border-radius:var(--rs);padding:10px;margin:10px 0">'+ticketTimeline(t,false)+'</div>'
+    +(t.esProyecto?timelineHitosHTML(t,legal&&!cerrado):'')
+    +(hs?'<div style="font-size:12px;line-height:1.55;white-space:pre-wrap;margin-top:10px">'+E(hs)+'</div>':'<div style="font-size:12px;color:var(--tx3);margin-top:8px">Todavía no hay movimientos.</div>')
+    +'</details>';
+  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px;font-size:12px;color:var(--tx3)">⬇️ Descargar lo que pasó, con fechas:'
+    +'<button class="btns" style="font-size:12px;padding:4px 10px" data-tid="'+t.id+'" onclick="descargarFlujo(this.dataset.tid,\'doc\')">📄 Word</button>'
+    +'<button class="btns" style="font-size:12px;padding:4px 10px" data-tid="'+t.id+'" onclick="descargarFlujo(this.dataset.tid,\'xls\')">📊 Excel</button></div>';
   h+='<button class="btns" style="width:100%" onclick="closeFormTicket()">Cerrar</button>';
   ['tk-vista-crear','tk-vista-gestionar','tk-vista-mail'].forEach(function(i){document.getElementById(i).style.display='none';});
   var v=document.getElementById('tk-vista-ver');v.innerHTML=h;v.style.display='block';
@@ -3129,6 +3175,8 @@ function pintarPunteo(){
       +(function(){var c=compromisoAnterior(t.id,PUN.sem);return c?'<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--brd)">📌 <b>Compromiso de la minuta '+escHtml(c.sem.split('-S')[1]||c.sem)+':</b> '+escHtml(c.txt)+(c.quien?' — '+escHtml(c.quien):'')+(c.fecha?' · para el '+fmtDate(c.fecha):'')+' <span style="color:var(--tx3)">¿se cumplió?</span></div>':'';})()+'</div>'
     +'<div class="field" style="margin-top:12px"><label>Nota de esta semana <span style="color:var(--tx3);font-weight:400">(qué pasó / qué falta — queda en el historial del ticket)</span></label><textarea id="punteo-nota" style="min-height:70px">'+escHtml(r?r.nota:'')+'</textarea></div>'
     +'<div class="field"><label>Próximo paso <span style="color:var(--tx3);font-weight:400">(qué sigue, quién y para cuándo — se guarda en el ticket)</span></label><input id="punteo-prox" value="'+escHtml(t.prox||'')+'" placeholder="Ej: Camila manda la adenda al propietario el jueves"></div>'
+    +(t.estado!=='Resuelto'&&!VER_COMO?'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin:-4px 0 12px"><div class="field" style="margin:0;flex:0 0 200px"><label>📍 En qué está</label><select id="punteo-etapa">'+ETAPAS_LEGAL.slice(0,6).map(function(n,i){return '<option value="'+i+'"'+(i===etapaLegal(t)?' selected':'')+'>'+n+'</option>';}).join('')+'</select></div>'
+      +'<div class="field" style="margin:0;flex:1;min-width:200px"><label>Comentario para el solicitante <span style="color:var(--tx3);font-weight:400">(opcional — lo ve en su ticket)</span></label><input id="punteo-etapa-com" placeholder="Ej: Ya tenemos la adenda, la estamos revisando"></div></div>':'')
     +(currentUser.perfil==='Admin'&&!SIMULA&&!VER_COMO&&t.estado!=='Resuelto'?(t.venc&&!t.deadline
       ?'<div style="font-size:12px;color:var(--tx3);margin:-4px 0 10px">⛔ Tiene vencimiento real ('+fmtDate(t.venc)+'): esa fecha no se reprograma.</div>'
       :'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin:-4px 0 12px;padding:8px 10px;border:1px dashed var(--brd2);border-radius:var(--rs)">'
@@ -3150,9 +3198,94 @@ function pintarPunteo(){
 // Deja en el historial: fecha anterior → nueva, la fecha ORIGINAL (la primera que tuvo) y cuántas veces se reprogramó.
 function fechaOriginal(t){var m=String(t.respuestaRaw||'').match(/🗓️ Reprogramado[^\n]*?original: ([^)·]+?)(?: ·|\))/);return m?m[1]:(t.deadline?fmtDate(t.deadline):'');}
 function vecesReprog(t){return (String(t.respuestaRaw||'').match(/🗓️ Reprogramado/g)||[]).length;}
+// Formato: "🗓️ Reprogramado · Fecha original: X · Fecha actualizada: Y" y luego "Fecha actualizada 2: Z", 3, 4…
 function lineaReprog(t,nueva,motivo){
   var n=vecesReprog(t)+1;
-  return selloAhora()+' 🗓️ Reprogramado: 🎯 fecha estimada '+fmtDate(t.deadline)+' → '+fmtDate(nueva)+' (original: '+fechaOriginal(t)+(n>1?' · '+n+'ª reprogramación':'')+')'+(motivo?'. Motivo: '+motivo:'');
+  return selloAhora()+' 🗓️ Reprogramado · Fecha original: '+fechaOriginal(t)+' · Fecha actualizada'+(n>1?' '+n:'')+': '+fmtDate(nueva)+(motivo?'. Motivo: '+motivo:'');
+}
+// Cadena de fechas para mostrar: [{lbl:'Fecha original',f},{lbl:'Fecha actualizada',f,mot},{lbl:'Fecha actualizada 2',…}]
+function cadenaFechas(t){
+  var bs=String(t.respuestaRaw||'').split(/\n\n+/).filter(function(b){return /🗓️ Reprogramado/.test(b);});
+  if(!bs.length)return [];
+  var out=[{lbl:'Fecha original',f:fechaOriginal(t)}];
+  bs.forEach(function(b,i){
+    var m=b.match(/Fecha actualizada(?: \d+)?: ([^.·\n]+)/)||b.match(/→ ([^(.\n]+?) \(/);
+    var mo=b.match(/Motivo: ([^\n]+)/);
+    out.push({lbl:'Fecha actualizada'+(i?' '+(i+1):''),f:m?m[1].trim():'?',mot:mo?mo[1].trim():''});
+  });
+  return out;
+}
+// ─── Etapa de Legal ("en qué está"): la marca Legal; si no, se deduce ───
+var ETAPAS_LEGAL=['Recibido','Analizando','Pasos definidos','Preparando documento','En revisión','Enviado','Cerrado'];
+var ETAPAS_DESC=['Legal recibió el pedido','Legal lo está analizando','Ya está analizado y definimos los pasos a seguir','Estamos armando el documento (adenda, contrato, nota…)','El documento está en revisión (interna o con la otra parte)','Ya enviamos la respuesta o el documento','Pedido resuelto'];
+function etapaLegal(t){
+  if(t.estado==='Resuelto')return 6;
+  var m=String(t.respuestaRaw||'').match(/📍 Etapa: [^\n—]+/g);
+  if(m){var u=m[m.length-1].replace('📍 Etapa: ','').trim(),i=ETAPAS_LEGAL.indexOf(u);if(i>=0)return i;}
+  if(t.respTs)return 5;if(t.tomadoTs)return 1;return 0;
+}
+// Última novedad para el solicitante: lo último entre "📍 Etapa — comentario" y "👁 Avance"
+function ultimaNovedadSol(t){
+  var bs=String(t.respuestaRaw||'').split(/\n\n+/).filter(function(b){return /👁 Avance:|📍 Etapa: [^\n]*—/.test(b);});
+  if(!bs.length)return null;var b=bs[bs.length-1].trim(), m=b.match(/^\[([^\]·]*)/);
+  return {fecha:m?m[1].trim():'',txt:b.replace(/^\[[^\]]*\]\s*/,'').replace(/^👁 Avance:\s*/,'').replace(/^📍 Etapa: ([^—]+)—\s*/,'')};
+}
+function resumenPedido(t){
+  var r=String(t.respuestaRaw||'').match(/🧾 Resumen: [^\n]+/g);
+  if(r)return {txt:r[r.length-1].replace('🧾 Resumen: ',''),manual:true};
+  var c=String(t.cuerpoRaw||'').replace(/\r/g,'').replace(/^\s*(hola|buen(os|as)\s+\w+|estimad[oa]s?)[^\n]*\n/i,'').replace(/\s+/g,' ').trim();
+  if(c.length>260){c=c.slice(0,260);c=c.slice(0,c.lastIndexOf(' '))+'…';}
+  return {txt:c,manual:false};
+}
+async function anotarTicket(id,linea,ok){
+  var t=tickets.find(function(x){return x.id===id;});if(!t)return;
+  var f={Respuesta:(t.respuestaRaw?t.respuestaRaw+'\n\n':'')+selloAhora()+' '+linea};
+  try{await updateListItem(LIST_TICKETS,id,f);t.respuestaRaw=f.Respuesta;t.respuesta=escHtml(f.Respuesta);showToast(ok);verTicket(id);renderTickets();}
+  catch(e){showToast('No se pudo guardar: '+e.message,true);}
+}
+function cambiarEtapa(id,i){
+  var t=tickets.find(function(x){return x.id===id;});if(!t)return;
+  if(i===6){closeFormTicket();abrirCierreRapido(id);return;}
+  var c=prompt('Pasa a "'+ETAPAS_LEGAL[i]+'".\n\nComentario corto para el solicitante (opcional). Ej: "Te mandamos la adenda para firma".','');
+  if(c===null)return;
+  anotarTicket(id,'📍 Etapa: '+ETAPAS_LEGAL[i]+(c.trim()?' — '+c.trim():''),'📍 '+ETAPAS_LEGAL[i]);
+}
+function editarResumen(id){
+  var t=tickets.find(function(x){return x.id===id;});if(!t)return;
+  var c=prompt('Resumen en una línea de lo que se pidió (lo ve el solicitante):',resumenPedido(t).txt);
+  if(c===null||!c.trim())return;anotarTicket(id,'🧾 Resumen: '+c.trim().replace(/\n/g,' '),'🧾 Resumen guardado');
+}
+// ─── Descargar el flujo del ticket (Word / Excel). Se arma en el navegador: no usa IA ni tokens. ───
+function eventosTicket(t,interno){
+  var ev=[], fdt=function(ts){return ts?fmtDateTime(ts)+' '+String(ts).slice(0,4):'';};
+  ev.push({f:fdt(t.creadoTs)||fmtDate(t.fecha),q:nombreSolicitante(t),txt:'Pedido cargado: '+t.asuntoRaw});
+  if(t.tomadoTs)ev.push({f:fdt(t.tomadoTs),q:t.tomadoPor?String(t.tomadoPor):'',txt:'Tomado por Legal'});
+  var h=interno?String(t.respuestaRaw||''):histSolicitante(t.respuestaRaw);
+  h.split(/\n\n+/).forEach(function(b){b=b.trim();if(!b)return;var m=b.match(/^\[([^\]]*)\]\s*([\s\S]*)$/);
+    if(m){var p=m[1].split('·');ev.push({f:p[0].trim(),q:(p[1]||'').trim(),txt:m[2]});}else ev.push({f:'',q:'',txt:b});});
+  if(t.respTs)ev.push({f:fdt(t.respTs),q:'',txt:'Devolución de Legal registrada'});
+  if(t.estado==='Resuelto')ev.push({f:fdt(t.cierreTs),q:'',txt:'Pedido cerrado'});
+  return ev;
+}
+function descargarFlujo(id,fmt){
+  var t=tickets.find(function(x){return x.id===id;});if(!t)return;
+  var interno=!!legalUser(currentUser.ini)&&!VER_COMO, num=numLimpio(t), ev=eventosTicket(t,interno), cf=cadenaFechas(t), e=escHtml;
+  var datos=[['Ticket',num],['Asunto',t.asuntoRaw],['Solicitante',nombreSolicitante(t)],['Responsable',(legalUser(t.resp)||{}).name||t.resp],['Estado',t.estado+' · '+ETAPAS_LEGAL[etapaLegal(t)]],['Cargado',fmtDate(t.fecha)],
+    ['Fecha estimada',t.deadline?fmtDate(t.deadline):'—'],['Vencimiento real',t.venc?fmtDate(t.venc)+(t.vencMotivo?' ('+t.vencMotivo+')':''):'—']]
+    .concat(cf.map(function(c){return [c.lbl,c.f+(c.mot?' — '+c.mot:'')];})).concat([['Qué se pidió',t.cuerpoRaw||'']]);
+  var a=document.createElement('a'), blob;
+  if(fmt==='xls'){
+    var q=function(s){return '"'+String(s==null?'':s).replace(/"/g,'""')+'"';};
+    var csv=datos.map(function(r){return q(r[0])+';'+q(r[1]);}).join('\r\n')+'\r\n\r\n'+['Fecha','Quién','Qué pasó'].map(q).join(';')+'\r\n'+ev.map(function(x){return [x.f,x.q,x.txt].map(q).join(';');}).join('\r\n');
+    blob=new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'});a.download=num+' - flujo.csv';
+  }else{
+    var html='<html><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial;font-size:11pt}td,th{border:1px solid #999;padding:4px 6px;vertical-align:top}table{border-collapse:collapse;width:100%}th{background:#1F3864;color:#fff;text-align:left}</style></head><body>'
+      +'<h2>'+e(num)+' — '+e(t.asuntoRaw)+'</h2><table>'+datos.map(function(r){return '<tr><td style="width:150px"><b>'+e(r[0])+'</b></td><td style="white-space:pre-wrap">'+e(r[1])+'</td></tr>';}).join('')+'</table>'
+      +'<h3>Cronología</h3><table><tr><th style="width:110px">Fecha</th><th style="width:60px">Quién</th><th>Qué pasó</th></tr>'+ev.map(function(x){return '<tr><td>'+e(x.f)+'</td><td>'+e(x.q)+'</td><td style="white-space:pre-wrap">'+e(x.txt)+'</td></tr>';}).join('')+'</table>'
+      +'<p style="color:#888;font-size:9pt">Generado desde el Legal Hub el '+new Date().toLocaleString('es-AR')+(interno?' · incluye notas internas de Legal':'')+'</p></body></html>';
+    blob=new Blob(['﻿'+html],{type:'application/msword'});a.download=num+' - flujo.doc';
+  }
+  a.href=URL.createObjectURL(blob);document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1000);
 }
 function moverPunteo(d){var n=PUN.i+d;if(n<0||n>=PUN.lista.length)return;PUN.i=n;pintarPunteo();}
 async function guardarPunteo(res){
@@ -3174,6 +3307,8 @@ async function guardarPunteo(res){
         ft.Deadline=nd+'T00:00:00Z';
         if(t.deadline){var hb=ft.Respuesta||t.respuestaRaw||'';ft.Respuesta=(hb?hb+'\n\n':'')+lineaReprog(t,nd,mot.trim());}
       }
+      var eEl=document.getElementById('punteo-etapa'), eCom=((document.getElementById('punteo-etapa-com')||{}).value||'').trim();
+      if(eEl&&(+eEl.value!==etapaLegal(t)||eCom)){var hb2=ft.Respuesta||t.respuestaRaw||'';ft.Respuesta=(hb2?hb2+'\n\n':'')+selloAhora()+' 📍 Etapa: '+ETAPAS_LEGAL[+eEl.value]+(eCom?' — '+eCom:'');}
       if(Object.keys(ft).length){await updateListItem(LIST_TICKETS,t.id,ft);if(ft.Respuesta)t.respuestaRaw=ft.Respuesta;if(ft.Novedad)t.nov=ft.Novedad;if(ft.ProximoPaso!=null)t.prox=ft.ProximoPaso;if(ft.Deadline)t.deadline=nd;}
     }
     if(r){await updateListItem(LIST_PUNTEO,r.id,fields);r.res=res;r.nota=nota;r.por=currentUser.ini;}
@@ -4327,7 +4462,7 @@ function tieneResp(t){
   var h=String(t.respuestaRaw||'');if(!h)return false;
   // Tampoco cuentan las notas del punteo semanal (📋 Punteo / 📝 Minuta), las notas internas (🔒) ni los pedidos de cierre:
   // son registros del equipo, no una devolución al solicitante.
-  return h.split(/\n\n+/).some(function(b){b=b.trim();return b&&!/· auto\]|📧|🤖|⏸|▶|🏖️|↩️|✅ Cierre|🗓|🔁|📣|📋 Punteo|📝 Minuta|👁 Avance|⚠️ Posible duplicado|✔️ Datos de Dwight|🔒|Pidió cerrar|Cierre no aprobado/.test(b);});
+  return h.split(/\n\n+/).some(function(b){b=b.trim();return b&&!/· auto\]|📧|🤖|⏸|▶|🏖️|↩️|✅ Cierre|🗓|🔁|📣|📋 Punteo|📝 Minuta|👁 Avance|⚠️ Posible duplicado|✔️ Datos de Dwight|📍 Etapa|🧾 Resumen|🔒|Pidió cerrar|Cierre no aprobado/.test(b);});
 }
 function ticketTimeline(t,compacto){
   // Los tickets simples no llevan timeline de etapas: solo cuándo se creó (y cuándo se cerró). El timeline completo es para los complejos.
@@ -5372,7 +5507,7 @@ function renderTickets(){
     var col=CAT_COLOR[cat]||'#9CA3AF', sector=sectorSolicitante(t);
     var critPend=t.urgencia==='Crítica'&&t.estado!=='Resuelto';
     var dias=Math.floor((new Date()-new Date(t.fecha))/86400000);
-    var h='<div class="card tk-card" data-tid="'+t.id+'" style="margin-bottom:10px;padding:0;overflow:hidden;display:flex'+(critPend?';border:2px solid var(--rd)':'')+(et==='cerrado'?';opacity:.78':'')+'">';
+    var h='<div class="card tk-card" data-tid="'+t.id+'" onclick="if(!event.target.closest(\'button,input,select,a,textarea,label,summary\'))verTicket(this.dataset.tid)" style="cursor:pointer;margin-bottom:10px;padding:0;overflow:hidden;display:flex'+(critPend?';border:2px solid var(--rd)':'')+(et==='cerrado'?';opacity:.78':'')+'">';
     h+='<div title="Categoría: '+escHtml(cat||'—')+'" style="width:6px;flex-shrink:0;background:'+col+'"></div>';
     h+='<div style="flex:1;padding:12px 16px;min-width:0'+(critPend?';background:var(--rd-bg)':'')+'">';
     h+='<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">';
@@ -5393,20 +5528,18 @@ function renderTickets(){
     if(t.venc)h+='<div style="font-size:12px;margin-top:3px;color:var(--rd-tx);font-weight:600">⛔ Vencimiento real: '+fmtDate(t.venc)+(t.vencMotivo?' — '+escHtml(t.vencMotivo):'')+' '+impactoBadge(t)+'</div>';
     if(t.esperaDesde&&t.estado!=='Resuelto')h+='<div style="font-size:12px;margin-top:3px;color:var(--am-tx)">⏸ En espera de '+escHtml(t.esperaDe)+' desde '+fmtDate(t.esperaDesde)+' — la fecha estimada no corre</div>';
     if(t.bloq)h+='<div style="font-size:11px;margin-top:3px;color:var(--am-tx)">⚠️ Requiere: '+t.bloq+'</div>';
-    if(t.cuerpo)h+='<div style="font-size:12px;color:var(--tx3);margin-top:6px;line-height:1.5">'+t.cuerpo.substring(0,140)+(t.cuerpo.length>140?'…':'')+'</div>';
+    var rsm=resumenPedido(t).txt;if(rsm)h+='<div style="font-size:12px;color:var(--tx3);margin-top:6px;line-height:1.5">'+escHtml(rsm.length>150?rsm.slice(0,150)+'…':rsm)+'</div>';
+    if(t.estado!=='Resuelto')h+='<div style="font-size:12px;margin-top:4px;color:var(--bl);font-weight:600">📍 '+ETAPAS_LEGAL[etapaLegal(t)]+'</div>';
     if(puedeGestionar&&dwightPendiente(t))h+=cajaDwightHTML(t,respNames);
-    var respV=esSolicitanteTk()?escHtml(histSolicitante(t.respuestaRaw)):t.respuesta;
-    if(respV)h+='<div style="font-size:12px;margin-top:6px;padding:6px 10px;background:var(--gr-bg);color:var(--gr-tx);border-radius:var(--rs);line-height:1.5;white-space:pre-wrap">💬 '+respV+'</div>';
+    var hb=String(esSolicitanteTk()?histSolicitante(t.respuestaRaw):(t.respuestaRaw||'')).split(/\n\n+/).filter(function(b){return b.trim();}), ub=hb.length?hb[hb.length-1].trim():'';
+    if(ub)h+='<div style="font-size:12px;margin-top:6px;padding:5px 10px;background:var(--gr-bg);color:var(--gr-tx);border-radius:var(--rs);line-height:1.45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="Último movimiento">💬 '+escHtml(ub.length>170?ub.slice(0,170)+'…':ub)+(hb.length>1?' <span style="color:var(--tx3)">(+'+(hb.length-1)+' en el historial)</span>':'')+'</div>';
     if(t.esProyecto)h+=timelineHitosHTML(t,puedeGestionar&&t.estado!=='Resuelto');
     h+=ticketTimeline(t,true);
     h+='</div>';
     h+='<div style="padding:12px 14px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex-shrink:0'+(critPend?';background:var(--rd-bg)':'')+'">';
     if(puedeGestionar&&et==='nuevo')h+='<button class="btnedit" data-tid="'+t.id+'" onclick="tomarTicket(this.dataset.tid)" style="font-size:11px;padding:4px 12px;border-radius:20px">🙋 Tomar</button>';
-    if(puedeGestionar&&(et==='nuevo'||et==='tomado')&&!t.esperaDesde)h+='<button class="btnedit" data-tid="'+t.id+'" onclick="abrirEspera(this.dataset.tid)" style="font-size:11px;padding:4px 12px;border-radius:20px">⏸ En espera</button>';
-    if(puedeGestionar&&t.esperaDesde&&t.estado!=='Resuelto')h+='<button class="btnedit" data-tid="'+t.id+'" onclick="retomarTicket(this.dataset.tid)" style="font-size:11px;padding:4px 12px;border-radius:20px">▶ Retomar</button>';
-    if(puedeGestionar&&et==='tomado')h+='<button class="btnedit" data-tid="'+t.id+'" onclick="marcarDevolucion(this.dataset.tid)" style="font-size:11px;padding:4px 12px;border-radius:20px">📤 Ya devolvimos</button>';
-    if(puedeGestionar&&t.estado!=='Resuelto'&&!(t.cierreSolPor&&currentUser.perfil!=='Admin'))h+='<button class="btnedit" data-tid="'+t.id+'" onclick="abrirCierreRapido(this.dataset.tid)" style="font-size:11px;padding:4px 12px;border-radius:20px">'+(requiereOKCierre(t)?'🔒 Pedir cierre':'✅ Cerrar')+'</button>';
-    if(puedeGestionar)h+='<button class="btnedit" data-tid="'+t.id+'" onclick="gestionarTicket(this.dataset.tid)" style="font-size:11px;padding:4px 12px;border-radius:20px">✏️ Gestionar</button>';
+    if(puedeGestionar)h+='<button class="btnedit" data-tid="'+t.id+'" onclick="gestionarTicket(this.dataset.tid)" title="Gestionar" style="font-size:11px;padding:4px 10px;border-radius:20px">✏️</button>';
+    h+='<span style="color:var(--bl);font-size:12px;font-weight:600;margin-top:auto">Ver ›</span>';
     h+='</div></div>';
     return h;
   }).join('');
