@@ -1456,7 +1456,7 @@ function mantenerSesion(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261217-3';
+var HUB_BUILD='20261217-4';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -7488,7 +7488,7 @@ async function piaCerrarPedido(rs,p){
 // Al enviar: se actualiza el ticket al instante (nota interna, etapa, fecha, espera) y Dwight redacta el avance
 // para cada solicitante, que la persona publica con un clic. Todo queda registrado en Pedidos_Punteo (Tipo 'diario')
 // para el seguimiento de Eduardo: cuándo se abrió, cuánto tardó, qué se actualizó y si se publicó.
-var DIARIO_PERSONAS=['CS','ST'], DIARIO_SALTEAR=[4] /* jueves: punteo semanal (a confirmar con Edu) */, DIARIO_MAX=6, DIARIO_HORA=17, DIARIO_DESDE='2026-12-18';
+var DIARIO_PERSONAS=['CS'] /* ST cuando Edu lo pida */, DIARIO_SALTEAR=[1] /* lunes: punteo manual de Edu */, DIARIO_MAX=6, DIARIO_HORA=17, DIARIO_DESDE='2026-12-18';
 var DIA={};
 function diarioAplica(ini){return DIARIO_PERSONAS.indexOf(ini)>=0;}
 function diarioHoyToca(){var d=new Date().getDay();return d>0&&d<6&&DIARIO_SALTEAR.indexOf(d)<0;}
