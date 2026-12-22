@@ -124,6 +124,10 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
 .ob-ley{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--tx2)}.ob-ley span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px;background:var(--bl)}.ob-ley .r:before{background:var(--rd)}.ob-ley .h:before{background:var(--tx3)}.ob-ley .s:before{background:none;border:2px dashed var(--bl);width:7px;height:7px}
 @media(max-width:640px){.ob-lb2{padding-left:4px}.ob-lh small{display:block;margin:2px 0 0}.ob-lh .f{min-width:54px;white-space:normal}}
 .ob-ch{font:inherit;font-size:12px;padding:4px 10px;border-radius:14px;border:1px solid var(--brd2);background:var(--surf);color:var(--tx);cursor:pointer;white-space:nowrap}.ob-ch.ok{background:var(--gr-bg);color:var(--gr-tx);border-color:transparent}.ob-ch.al{background:var(--rd-bg);color:var(--rd-tx);border-color:transparent}.ob-ch.sg{border-style:dashed;border-color:var(--bl)}
+.ob-av{color:var(--tx3)}.ob-av.n,.ob-av.k{color:var(--bl);font-weight:600}.ob-av.v{color:#b91c1c;font-weight:600}
+.ob-red{display:grid;gap:8px;border:1px solid var(--brd2);border-radius:10px;padding:12px;background:var(--surf2)}.ob-red textarea{width:100%;font:inherit;font-size:13px;line-height:1.5;margin-top:4px}.ob-red input[type=date]{display:block;width:auto;margin-top:4px}.ob-rl{font-size:12px;color:var(--tx2);font-weight:600}.ob-red .ob-ch.on{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+.ob-ok2{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#ecfdf5;color:#065f46;border-radius:8px;padding:8px 12px}
+.ob-hi{display:grid;gap:6px}.ob-hi summary{cursor:pointer}.ob-hi summary small{color:var(--tx3);margin-left:8px}.ob-tx{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 4px 14px;padding-left:10px;border-left:2px solid var(--brd2);line-height:1.5;max-height:320px;overflow:auto}
 .ob-ed{display:flex;gap:6px;flex-wrap:wrap}.ob-ed select,#ob-tabla select{width:auto;min-width:112px;max-width:180px;font-size:12px;padding:5px 26px 5px 8px}
 .ob-ed select:disabled,#ob-tabla select:disabled{opacity:1;color:var(--tx);background:var(--surf2)}
 #ob-tabla td{vertical-align:top}#ob-tabla tr.al td:first-child{color:var(--rd-tx)}#ob-tabla tr.ok td{color:var(--tx3)}#ob-tabla tr.sg td:first-child{font-style:italic}
@@ -1537,7 +1541,7 @@ async function refrescarTicketsSolo(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261222-4';
+var HUB_BUILD='20261222-5';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -2591,12 +2595,12 @@ function obCuerpo(i){
     +'<div class="ob-mx" style="margin-top:0">'+(i.sg?'Fecha sugerida: '+fmtDate(i.d):'Vence: '+fmtDate(i.d))+'</div>'+obMax(i).h
     +(i.x?'<p>'+escHtml(i.x)+'</p>':'')+(i.ev?'<p><b>Qué demostrar cada año:</b> '+escHtml(i.ev)+'</p>':'')
     +(ot.length?'<div class="ob-chs"><span class="ob-s">'+(i.g==='evidencia'?'Evidencia en el informe anual:':'Otros períodos:')+'</span>'+ot.map(function(o){return obChip(o,obPer(o.p));}).join('')+'</div>':'')
-    +'<div class="ob-s">'+escHtml((obAreas()[i.l]||'')+' · '+i.s)+'</div></div>';
+    +'<div class="ob-s">'+escHtml((obAreas()[i.l]||'')+' · '+obCita(i))+'</div>'+obmHist(i)+'</div>';
 }
 function obFila(i,pre,o){
   o=o||{};var k=(pre||'l')+i.id,ab=!!OBL_AB[k],mx=i.sg?obMax(i).f:'';
   var nota=o.nota||(i.sg?'sugerida · máx. '+(mx?obCorta(mx,mx.slice(0,4)!==i.d.slice(0,4)):'a definir'):'');
-  return '<div class="ob-l'+(ab?' ab':'')+(i.st==='hecho'&&!o.nota?' ok':'')+'"><button class="ob-lh" data-obf="'+escHtml(k)+'" aria-expanded="'+ab+'"><span class="f'+(obVencida(i)?' v':'')+'">'+obCorta(i.d,o.anio)+'</span><span class="t">'+escHtml(o.t||obTit(i))+(nota?'<small>'+escHtml(nota)+'</small>':'')+'</span>'+obPill(i)+'<i aria-hidden="true">›</i></button>'+(ab?obCuerpo(i):'')+'</div>';
+  return '<div class="ob-l'+(ab?' ab':'')+(i.st==='hecho'&&!o.nota?' ok':'')+'"><button class="ob-lh" data-obf="'+escHtml(k)+'" aria-expanded="'+ab+'"><span class="f'+(obVencida(i)?' v':'')+'">'+obCorta(i.d,o.anio)+'</span><span class="t">'+escHtml(o.t||obTit(i))+(nota?'<small>'+escHtml(nota)+'</small>':'')+(o.t?'':obmNota(i))+'</span>'+obPill(i)+'<i aria-hidden="true">›</i></button>'+(ab?obCuerpo(i):'')+'</div>';
 }
 function obLista(){
   var R=obRango(),en=function(i){return obEnPer(i,R);},gs=[],add=function(k,t,h,n,c){if(h)gs.push({k:k,t:t,h:h,n:n,c:c});},ar=obAreas();
@@ -2653,7 +2657,7 @@ function obSel(i,campo){
     +ops.map(function(o){return '<option value="'+escHtml(o)+'"'+(o===v?' selected':'')+'>'+escHtml(o)+'</option>';}).join('')
     +(campo==='r'&&obEdita()?'<option value="__otro">Otro…</option>':'')+'</select>';
 }
-function renderObl(){
+function renderObl(){setTimeout(obmCargar,0);
   if(!document.getElementById('page-obl')||!OBL_CFG||!obPuede())return;
   obBarra();
   var ar=obAreas(),up=obProximas(),ve=obVencidas(),n=up[0];
@@ -2722,6 +2726,109 @@ async function obGuardar(id,campo,valor){
   obTablero();
   if(campo==='st'&&valor==='hecho'&&i.se)await obCrearSiguiente(i);
 }
+// ─── Avisos por mail de una obligación y su historial (lista con permiso solo del Admin; textos, contactos y citas vienen de la configuración) ───
+const LIST_OBM='Obligaciones_Mails';
+var OBM=[],OBM_T=0,OBL_RED=null;
+function obmActivo(){return esEduReal()&&!!(OBL_CFG&&OBL_CFG.mail);}
+async function obmCargar(forzar){
+  if(!obmActivo()||(!forzar&&Date.now()-OBM_T<60000))return;
+  OBM_T=Date.now();
+  try{
+    OBM=(await getListItems(LIST_OBM)).map(obmDe).sort(function(a,b){return a.f<b.f?1:-1;});
+    var a=document.activeElement;if(!(a&&a.closest&&a.closest('.ob-red'))&&document.getElementById('page-obl').classList.contains('active'))renderObl();
+  }catch(e){console.error('Historial de avisos:',e);showToast('No se pudo leer el historial de avisos',true);}
+}
+function obmDe(it){var f=it.fields||{},u=it.webUrl||'';
+  return {id:String(it.id),o:f.ObId||'',tp:f.Tipo||'',st:f.Estado||'',p:f.Para||'',n:f.Nombres||'',de:(f.De||'').toLowerCase(),f:f.Fecha||it.createdDateTime||'',t:f.Title||'',x:f.Texto||'',rc:f.Recordar||'',re:f.Recordado||'',mk:f.Marca||'',lk:/^https:\/\/outlook\./.test(f.Link||'')?f.Link:'',adj:f.Attachments&&/^https:\/\//.test(u)?u.replace(/[^\/]*$/,'')+'DispForm.aspx?ID='+it.id:''};
+}
+function obmDeObl(id){return OBM.filter(function(m){return m.o===id;});}
+function obCita(i){return ((OBL_CFG&&OBL_CFG.fuentes)||[]).reduce(function(s,p){return s.split(p[0]).join(p[1]);},i.s);}
+// Lo que cuenta es lo que contesta el destinatario, no lo que el propio Admin escribe en el hilo
+function obmAjena(m){var yo=((currentUser&&currentUser.email)||'').toLowerCase();return m.tp==='respuesta'&&(m.de!==yo||OBM.some(function(e){return e.o===m.o&&e.tp==='envio'&&e.p.toLowerCase().indexOf(yo)>=0;}));}
+function obmCumple(m){return obmAjena(m)&&(m.mk==='cumplido'||(/\bcumplid[oa]s?\b/i.test(m.x)&&!/\b(no|sin|falta|cuando|cuándo)\b[^.\n]{0,30}cumplid/i.test(m.x)));}
+function obmNota(i){
+  if(!obmActivo())return '';
+  var a=obmDeObl(i.id);if(!a.length)return '';
+  var r=a.filter(obmAjena),e=a.filter(function(m){return m.tp==='envio';})[0],f=function(m){return obCorta(m.f.slice(0,10));};
+  var nv=r.some(function(m){return m.st==='nueva';});
+  if(i.st==='hecho'&&!nv)return '';
+  if(e&&(e.st==='error'||e.re==='error'))return '<small class="ob-av v">mail no enviado</small>';
+  if(r.some(obmCumple))return '<small class="ob-av k">avisan que está cumplido</small>';
+  if(nv)return '<small class="ob-av n">respuesta nueva</small>';
+  if(r.length)return '<small class="ob-av">respondió '+f(r[0])+'</small>';
+  return e?'<small class="ob-av">'+(e.st==='a_enviar'?'enviando aviso':'avisado '+f(e)+', sin respuesta')+'</small>':'';
+}
+function obmHist(i){
+  if(!obmActivo())return '';
+  var a=obmDeObl(i.id),red=OBL_RED&&OBL_RED.id===i.id,h='';
+  if(i.st!=='hecho'&&a.some(obmCumple))h+='<div class="ob-ok2"><span>Avisan que está cumplido. Revisá la respuesta y, si está acreditado, cerrala.</span><button class="btnp" data-obm="hecho" data-id="'+i.id+'">Marcar como hecho</button></div>';
+  h+=red?obmForm(i):'<div><button class="btnsm" data-obm="abrir" data-id="'+i.id+'">'+(a.some(function(m){return m.tp==='envio';})?'Volver a avisar':'Avisar al responsable')+'</button></div>';
+  if(a.length)h+='<div class="ob-hi"><b>Historial</b>'+a.map(function(m){
+    var fh=m.f?new Date(m.f).toLocaleString('es-AR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'',cab,ex='';
+    if(m.tp==='envio'){
+      cab=m.st==='error'?'No se pudo enviar a '+escHtml(m.n)+' <button class="btnsm" data-obm="reint" data-id="'+m.id+'">Reintentar</button>':(m.st==='a_enviar'?'Enviando a ':'Aviso a ')+escHtml(m.n);
+      ex=m.re==='error'?'no se pudo enviar el recordatorio':m.re==='omitido'?'sin recordatorio: ya estaba cumplida':m.re?'recordatorio enviado el '+obCorta(m.re):m.rc?'recordatorio: '+obCorta(m.rc,1):'';
+    }else cab='Respuesta de '+escHtml(m.n||m.de)+(m.st==='nueva'&&obmAjena(m)?' <span class="badge bdb">nueva</span>':'');
+    return '<details'+(m.tp==='respuesta'?' open':'')+'><summary><span>'+cab+'</span><small>'+fh+(ex?' · '+escHtml(ex):'')+'</small></summary><div class="ob-tx">'+escHtml(m.x.slice(0,6000))+'</div>'
+      +(m.adj||m.lk?'<div class="ob-s">'+(m.adj?'<a href="'+escHtml(m.adj)+'" target="_blank" rel="noopener">Ver adjuntos</a> ':'')+(m.lk?'<a href="'+escHtml(m.lk)+'" target="_blank" rel="noopener">Abrir en Outlook</a>':'')+'</div>':'')+'</details>';
+  }).join('')+'</div>';
+  return h;
+}
+function obmContactos(){return (OBL_CFG&&OBL_CFG.contactos)||[];}
+function obmPlantilla(i,t,ns){
+  var mx=obMax(i).f,d={nombre:ns.map(function(n){return n.split(' ')[0];}).join(' y ')||'…',que:obTit(i),fecha:fmtDate(i.d)+(i.sg&&mx?' (máximo del contrato: '+fmtDate(mx)+')':''),cita:obCita(i),detalle:i.x||'-'};
+  return String(t||'').replace(/\{(\w+)\}/g,function(m,k){return k in d?d[k]:m;});
+}
+function obmNombres(r){return r.sel.map(function(m){var c=obmContactos().find(function(c){return c.m===m;});return c?c.n:m.split('@')[0].split('.').map(function(p){return p.charAt(0).toUpperCase()+p.slice(1);}).join(' ');});}
+function obmAbrir(i){
+  var d=new Date(i.d+'T12:00:00');d.setDate(d.getDate()-14);var rc=obIso(d);
+  OBL_RED={id:i.id,sel:[],otro:'',txt:'',tocado:false,rc:daysTo(rc)>0?rc:''};OBL_RED.txt=obmPlantilla(i,OBL_CFG.mail.cuerpo,[]);renderObl();
+}
+function obmForm(i){
+  var r=OBL_RED,cs=obmContactos();
+  return '<div class="ob-red"><div class="ob-rl">Para</div><div class="ob-chs">'+cs.map(function(c){var on=r.sel.indexOf(c.m)>=0;return '<button class="ob-ch'+(on?' on':'')+'" aria-pressed="'+on+'" data-obm="para" data-m="'+escHtml(c.m)+'">'+escHtml(c.n)+'</button>';}).join('')
+    +r.sel.filter(function(m){return !cs.some(function(c){return c.m===m;});}).map(function(m){return '<button class="ob-ch on" data-obm="para" data-m="'+escHtml(m)+'" title="Quitar">'+escHtml(m)+' ×</button>';}).join('')
+    +'<button class="ob-ch" data-obm="otro">Otra persona…</button></div>'
+    +'<label class="ob-rl">Mensaje<textarea data-obmi="txt" rows="16">'+escHtml(r.txt)+'</textarea></label>'
+    +'<label class="ob-rl">Recordatorio automático<input type="date" data-obmi="rc" value="'+escHtml(r.rc)+'"></label><div class="ob-s">'+(r.rc?'Ese día se manda solo, salvo que ya esté cumplida.':'Faltan menos de dos semanas: si querés un recordatorio, elegí la fecha.')+'</div>'
+    +'<div class="ob-ed"><button class="btnp" data-obm="enviar"'+(r.env?' disabled':'')+'>Enviar mail</button><button class="btnsm" data-obm="cerrar">Cancelar</button></div></div>';
+}
+function obmHtml(t){return '<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.45">'+escHtml(t).replace(/^• ([^:\n]{3,40}):/gm,'• <b>$1:</b>').replace(/\n/g,'<br>')+'</div>';}
+async function obmEnviar(){
+  var r=OBL_RED,i=r&&OBL.find(function(o){return o.id===r.id;});if(!i||r.env||!obmActivo())return;
+  if(!r.sel.length){showToast('Elegí a quién mandarle el mail',true);return;}
+  if(!r.txt.trim()){showToast('El mensaje está vacío',true);return;}
+  if(r.rc&&daysTo(r.rc)<1){showToast('El recordatorio tiene que ser desde mañana en adelante',true);return;}
+  r.env=true;renderObl();
+  var ns=obmNombres(r),M=OBL_CFG.mail,cod='[OBL-'+i.id+'] ',nom=ns.join(', ').slice(0,120);
+  var f={Title:(cod+obmPlantilla(i,M.asunto,ns)).slice(0,250),ObId:i.id,Tipo:'envio',Estado:'a_enviar',Para:r.sel.join(';').slice(0,250),Nombres:nom,Fecha:new Date().toISOString(),Texto:r.txt,Html:obmHtml(r.txt)};
+  if(r.rc){f.Recordar=r.rc;f.RecHtml=obmHtml(obmPlantilla(i,M.recordatorio,ns));}
+  try{await createListItem(LIST_OBM,f);}
+  catch(e){r.env=false;renderObl();showToast('No se pudo enviar: '+e.message,true);return;}
+  OBL_RED=null;showToast('El mail sale en un par de minutos');
+  await obmCargar(true);if(i.r!==nom)await obGuardar(i.id,'r',nom);
+  [75000,180000].forEach(function(t){setTimeout(function(){obmCargar(true);},t);});
+}
+// Al abrir el detalle, las respuestas nuevas pasan a vistas (la marca sigue en pantalla hasta la próxima lectura)
+function obmVisto(id){if(!obmActivo())return;obmDeObl(id).forEach(function(m){if(m.tp==='respuesta'&&m.st==='nueva'&&!m.vis){m.vis=1;updateListItem(LIST_OBM,m.id,{Estado:'vista'}).catch(function(e){m.vis=0;console.error(e);});}});}
+document.addEventListener('input',function(e){var k=e.target&&e.target.dataset&&e.target.dataset.obmi;if(!k||!OBL_RED)return;OBL_RED[k]=e.target.value;if(k==='txt')OBL_RED.tocado=true;});
+document.addEventListener('click',function(e){
+  var b=e.target&&e.target.closest&&e.target.closest('[data-obm]');if(!b||!obmActivo())return;e.preventDefault();
+  var a=b.dataset.obm,id=b.dataset.id,r=OBL_RED,i=OBL.find(function(o){return o.id===(id||(r&&r.id));});
+  if(a==='abrir'&&i)obmAbrir(i);
+  else if(a==='cerrar'){OBL_RED=null;renderObl();}
+  else if(a==='enviar')obmEnviar();
+  else if(a==='hecho')obGuardar(id,'st','hecho');
+  else if(a==='reint'){updateListItem(LIST_OBM,id,{Estado:'a_enviar'}).then(function(){showToast('Se vuelve a intentar');obmCargar(true);}).catch(function(x){showToast('No se pudo reintentar: '+x.message,true);});}
+  else if((a==='para'||a==='otro')&&r&&i){
+    var m=b.dataset.m;
+    if(a==='otro'){m=(prompt('Mail de la persona (@atis-group.com):','')||'').trim().toLowerCase();if(!m)return;if(!/^[a-z0-9._-]+@atis-group\.com$/.test(m)){showToast('Tiene que ser un mail @atis-group.com',true);return;}if(r.sel.indexOf(m)>=0)return;}
+    var p=r.sel.indexOf(m);if(p>=0)r.sel.splice(p,1);else r.sel.push(m);
+    if(!r.tocado)r.txt=obmPlantilla(i,OBL_CFG.mail.cuerpo,obmNombres(r));
+    renderObl();
+  }
+});
+
 // Un error al redibujar el tablero no significa que no se haya guardado
 function obTablero(){try{renderDash();}catch(e){console.error(e);}}
 async function obCrearSiguiente(i){
@@ -2734,7 +2841,7 @@ async function obCrearSiguiente(i){
 document.addEventListener('change',function(e){var d=e.target&&e.target.dataset;if(d&&d.ob)obGuardar(d.ob,d.campo,e.target.value);});
 document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('[data-obg]');if(!b)return;var ir=b.dataset.ir;OBL_SEL=OBL_SEL===b.dataset.obg&&!ir?'':b.dataset.obg;var q=OBL_SEL.split('|'),u=OBL_SEL?OBL.filter(function(i){return i.l===q[0]&&obDia(i)===q[1];}):[];if(u.length===1)OBL_AB['d'+u[0].id]=1;obLinea();if(ir)document.getElementById('ob-det').scrollIntoView({block:'center',behavior:'smooth'});});
 
-document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('[data-obf]');if(!b)return;var k=b.dataset.obf;OBL_AB[k]=!OBL_AB[k];if(k.charAt(0)==='d')obLinea();else obLista();var f=document.querySelector('[data-obf="'+k+'"]');if(f)f.focus({preventScroll:true});});
+document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('[data-obf]');if(!b)return;var k=b.dataset.obf;OBL_AB[k]=!OBL_AB[k];if(OBL_AB[k])obmVisto(k.slice(1));if(k.charAt(0)==='d')obLinea();else obLista();var f=document.querySelector('[data-obf="'+k+'"]');if(f)f.focus({preventScroll:true});});
 
 // ─── PROYECTOS (tickets grandes con pipeline de hitos) ─────────────────────
 var TK_VISTA='todos'; // 'todos' o 'proy' = solo tickets complejos
