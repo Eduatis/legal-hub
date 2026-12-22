@@ -98,6 +98,22 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
 .sbox{position:relative;flex:1;min-width:180px}.sbox input{padding-left:32px}
 .sico{position:absolute;left:10px;top:50%;transform:translateY(-50%);opacity:.4}
 .fsel{flex:0 0 auto;width:auto;min-width:130px}
+.ob-tl{min-width:1050px}.ob-row{display:grid;grid-template-columns:170px minmax(0,1fr)}.ob-row+.ob-row{border-top:1px solid var(--brd)}
+.ob-lb{padding:10px 12px 10px 0;font-weight:600;font-size:12px;line-height:1.3;align-self:center}.ob-tr{position:relative;min-height:44px}
+.ob-g{position:absolute;top:0;bottom:0;border-left:1px solid var(--brd)}.ob-g.y{border-left:2px solid var(--tx3)}
+.ob-mo{position:absolute;font-size:11px;color:var(--tx3);padding-left:4px;white-space:nowrap}.ob-mo.y{color:var(--tx);font-weight:600}
+.ob-now{position:absolute;top:0;bottom:0;border-left:2px solid var(--rd);pointer-events:none}
+.ob-dot{position:absolute;transform:translateX(-50%);width:32px;height:32px;border:0;background:none;padding:0;display:grid;place-items:center}
+.ob-dot b{display:grid;place-items:center;min-width:14px;height:14px;border-radius:7px;background:var(--bl);color:#fff;font-size:11px;line-height:1;font-weight:600;border:2px solid transparent}
+.ob-dot.n b{min-width:22px;height:22px;border-radius:11px}.ob-dot.al b{background:var(--rd)}.ob-dot.ok b{background:var(--tx3)}
+.ob-dot.sg b{background:var(--surf);border:2px dashed var(--bl);color:var(--bl)}.ob-dot.sm b{min-width:6px;height:6px;border:0;background:var(--tx3)}
+.ob-dot.on b{outline:3px solid var(--am);outline-offset:2px}
+.ob-it{display:flex;gap:8px 16px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--brd)}.ob-it>div:first-child{flex:1;min-width:240px}
+.ob-x{font-size:12px;color:var(--tx2);margin-top:2px}.ob-s{font-size:11px;color:var(--tx3);margin-top:2px}
+.ob-ed{display:flex;gap:6px;flex-wrap:wrap}.ob-ed select,#ob-tabla select{width:auto;min-width:112px;max-width:180px;font-size:12px;padding:5px 26px 5px 8px}
+.ob-ed select:disabled,#ob-tabla select:disabled{opacity:1;color:var(--tx);background:var(--surf2)}
+#ob-tabla td{vertical-align:top}#ob-tabla tr.al td:first-child{color:var(--rd-tx)}#ob-tabla tr.ok td{color:var(--tx3)}#ob-tabla tr.sg td:first-child{font-style:italic}
+.ob-g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;margin-bottom:14px}
 .formov{position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:50;display:none;align-items:flex-start;justify-content:flex-end}
 .formov.open{display:flex}
 .formpanel{background:var(--surf);width:500px;height:100vh;overflow-y:auto;padding:24px;animation:slideIn .2s ease}
@@ -330,6 +346,9 @@ body.es-admin .solo-admin{display:block!important}
         </div>
         <div class="navi" id="nav-calendario" style="display:none" onclick="goTo('calendario',this)">
           <svg width="14" height="14" fill="none" viewBox="0 0 14 14"><rect x="1.5" y="2.5" width="11" height="10" rx="1.5" stroke="currentColor"/><path d="M1.5 5.5h11M4.5 1v3M9.5 1v3" stroke="currentColor" stroke-linecap="round"/><circle cx="7" cy="9" r="1.3" fill="currentColor"/></svg>Calendario
+        </div>
+        <div class="navi" id="nav-obl" style="display:none" onclick="goTo('obl',this)">
+          <svg width="14" height="14" fill="none" viewBox="0 0 14 14"><path d="M1 7h12" stroke="currentColor" stroke-linecap="round"/><circle cx="3.5" cy="7" r="1.6" fill="currentColor"/><circle cx="8" cy="7" r="1.6" fill="currentColor"/><path d="M11.5 4.5v5" stroke="currentColor" stroke-linecap="round"/></svg><span id="nav-obl-txt">Obligaciones</span>
         </div>
         <div class="navi" id="nav-mla" onclick="goTo('mla',this)">
           <svg width="14" height="14" fill="none" viewBox="0 0 14 14"><rect x="1" y="3" width="12" height="9" rx="1.5" stroke="currentColor"/><path d="M4 3V2a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1" stroke="currentColor"/><line x1="1" y1="6" x2="13" y2="6" stroke="currentColor"/><line x1="4" y1="9" x2="10" y2="9" stroke="currentColor" stroke-dasharray="1.5 1.5"/></svg>MLA
@@ -595,6 +614,32 @@ body.es-admin .solo-admin{display:block!important}
           <select class="fsel" id="inm-tipo" onchange="renderInm()"><option value="">Todos</option><option value="Compraventa">Compraventa</option><option value="Usufructo">Usufructo</option></select>
         </div>
         <div class="card" style="padding:0;overflow:hidden"><div class="dwrap"><table class="dtable" id="inm-table"></table></div></div>
+      </div>
+
+      <!-- OBLIGACIONES: los textos, fechas y títulos salen de SharePoint (lista con permisos propios), nunca de este archivo -->
+      <div class="pageview" id="page-obl">
+        <div class="ob-g2"><div id="ob-prox"></div><div id="ob-seis"></div></div>
+        <div class="card" style="margin-bottom:14px">
+          <div class="cardh"><div class="cardht">Línea de tiempo</div></div>
+          <div class="dwrap"><div class="ob-tl" id="ob-tl"></div></div>
+          <div class="ob-s" style="margin-top:10px">Tocá un punto para ver qué hay ese día; el número indica cuántas coinciden. <b style="color:var(--rd-tx)">Rojo</b>: vencido o a verificar. <b>Gris</b>: hecho. <b style="color:var(--bl)">Borde punteado</b>: fecha sugerida, no es un vencimiento. Puntos chicos: cuentas mensuales. La línea roja es hoy.</div>
+          <div id="ob-det"></div>
+        </div>
+        <div class="card" style="margin-bottom:14px" id="ob-90"></div>
+        <div class="card" style="margin-bottom:14px">
+          <div class="cardh"><div class="cardht">Todas las obligaciones con fecha</div><div class="ob-s" id="ob-cnt"></div></div>
+          <div class="filters">
+            <div class="sbox"><input type="text" id="ob-q" placeholder="Buscar..." oninput="obTabla()" style="padding-left:10px"></div>
+            <select class="fsel" id="ob-fa" onchange="obTabla()"></select>
+            <select class="fsel" id="ob-fy" onchange="obTabla()"></select>
+            <select class="fsel" id="ob-fe" onchange="obTabla()"><option value="">Cualquier estado</option><option value="abierto">Abiertas</option><option value="vencido">Vencidas</option><option>pendiente</option><option>en curso</option><option>verificar</option><option>hecho</option></select>
+            <select class="fsel" id="ob-fr" onchange="obTabla()"></select>
+            <label style="display:flex;gap:6px;align-items:center;font-size:12px;cursor:pointer"><input type="checkbox" id="ob-fm" onchange="obTabla()" style="width:auto"> Incluir cuentas mensuales</label>
+          </div>
+          <div class="dwrap"><table class="dtable" id="ob-tabla"></table></div>
+        </div>
+        <div class="card" style="margin-bottom:14px" id="ob-sinfecha"></div>
+        <div class="card" id="ob-sup"></div>
       </div>
 
       <!-- ANALYTICS -->
@@ -1474,7 +1519,7 @@ async function refrescarTicketsSolo(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261221-1';
+var HUB_BUILD='20261222-1';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -1799,7 +1844,7 @@ async function syncAll(){
   }
   await loadVacaciones();
   try{
-    const results=await Promise.allSettled([getListItems(LIST_DOCS),Promise.resolve([]),getListItems(LIST_SUELO),getListItems(LIST_DD),getListItems(LIST_INTORU),getListItems(LIST_PODERES),getListItems(LIST_SOC_AUT),getListItems(LIST_SOC_ACC),getListItems(LIST_MLA),getListItems(LIST_INM),getListItems(LIST_FECHAS),getListItems(LIST_TICKETS)]);
+    const results=await Promise.allSettled([getListItems(LIST_DOCS),Promise.resolve([]),getListItems(LIST_SUELO),getListItems(LIST_DD),getListItems(LIST_INTORU),getListItems(LIST_PODERES),getListItems(LIST_SOC_AUT),getListItems(LIST_SOC_ACC),getListItems(LIST_MLA),getListItems(LIST_INM),getListItems(LIST_FECHAS),getListItems(LIST_TICKETS),obPuede()?getListItems(LIST_OBL):Promise.resolve([])]);
     if(results[0].status==='fulfilled')docs=results[0].value.map(mapDoc);
     if(results[1].status==='fulfilled')temas=results[1].value.map(mapTema);
     if(results[2].status==='fulfilled')suelos=results[2].value.map(mapSuelo);
@@ -1812,6 +1857,7 @@ async function syncAll(){
     if(results[9].status==='fulfilled')inm=results[9].value.map(mapInm);
     if(results[10].status==='fulfilled')fechas=results[10].value.map(mapFecha);
     if(results[11].status==='fulfilled')tickets=results[11].value.map(mapTicket);
+    if(results[12].status==='fulfilled')obTomar(results[12].value);
     docs.forEach(function(d){var m=d.code.match(/-(\d{4})$/);if(m){var n=parseInt(m[1]);if(n>docSeq)docSeq=n;}});
     renderAll();cargarMailsPend();cargarResumenesPIA();cargarPedidosPunteo();
     var fallas=results.filter(function(r){return r.status==='rejected';});
@@ -1847,7 +1893,7 @@ function vTemas(){
 function bloqEsInterno(q){return !!q&&q!=='tercero';}
 function bloqLabelDe(q){var u=legalUser(q);return u?u.name.split(' ')[0]:(q==='tercero'||!q?'tercero':q);}
 function vSuelos(){return suelos.filter(function(s){return currentUser.scope.indexOf(s.pais)>=0;});}
-function renderAll(){renderDash();renderDocs();renderTemas();renderSuelo();renderINTORU();renderDD();renderPoderes();renderSocAutoridades();renderSocAccionistas();renderMLA();renderInm();renderFechas();renderTickets();renderAnalytics();renderTicketMetrics();}
+function renderAll(){renderDash();renderDocs();renderTemas();renderSuelo();renderINTORU();renderDD();renderPoderes();renderSocAutoridades();renderSocAccionistas();renderMLA();renderInm();renderFechas();renderTickets();renderAnalytics();renderTicketMetrics();renderObl();}
 
 // ─── DASHBOARD ──────────────────────────────────────────────────────────────
 function renderDash(){
@@ -1906,6 +1952,11 @@ function renderDash(){
     tiles.push({ico:'🎫',tit:'Tickets sin responder',num:pend.length,niv:nivel(kv||kc,kn),go:"dashTk({})",
       partes:[link(kc,kc===1?'crítico':'críticos',"dashTk({prio:'Crítica'})",'var(--rd-tx)'),link(kv,kv===1?'vencimiento real en zona roja':'vencimientos reales en zona roja',"dashTk({extra:'rojo'})",'var(--rd-tx)'),link(ka,ka===1?'atrasado':'atrasados',"dashTk({venc:'atrasado'})",'#C2410C'),link(kn,'sin tomar',"dashTk({etapa:'nuevo'})",'var(--am-tx)'),link(ke,'en espera',"dashTk({venc:'espera'})",'var(--tx2)')],
       ok:'Todo al día',extra:[kp?'🧩 '+link(kp,kp===1?'ticket complejo en curso':'tickets complejos en curso',"dashTk({proy:true})",'var(--bl)'):'',kpm?'📊 '+link(kpm,'para la reunión de management',"dashTk({pm:true})",'var(--am-tx)'):''].filter(Boolean).join(' &nbsp;·&nbsp; ')});
+  }
+  if(navOk('obl')&&OBL_CFG){
+    var obN=obProximas()[0],obV=obVencidas().length,obD=obN?daysTo(obN.d):null;
+    tiles.push({ico:'📑',tit:OBL_CFG.menu||OBL_CFG.titulo,num:obN?(obD===0?'Hoy':obD+(obD===1?' día':' días')):'—',niv:nivel(obV,obD!==null&&obD<=30),go:"navTo('obl')",
+      partes:[obN?'<span style="flex-basis:100%">Próximo: '+fmtDate(obN.d)+' · '+escHtml(obN.t)+'</span>':'',obV?'<span style="color:var(--rd-tx);font-weight:600">'+obV+(obV===1?' vencida':' vencidas')+' sin cerrar</span>':'<span style="color:var(--gr-tx)">Nada vencido sin cerrar</span>'],ok:''});
   }
   var COL={r:['var(--rd-bg)','var(--rd-tx)','🔴'],a:['var(--am-bg)','var(--am-tx)','🟡'],g:['var(--surf)','var(--gr-tx)','🟢']};
   var areas=document.getElementById('dash-areas');
@@ -2427,6 +2478,7 @@ function goTo(page,el){
   if(page==='tickets'&&esSolicitanteTk()){document.getElementById('tb-title').textContent='Mis pedidos a Legal';document.getElementById('tb-sub').textContent='Cargá un pedido y seguí en qué está';}
   if(page==='tickets'&&currentUser&&!VER_COMO&&(currentUser.perfil==='Admin'||legalUser(currentUser.ini)))document.getElementById('tb-act').insertAdjacentHTML('afterbegin','<button class="btns" onclick="abrirReunion()" style="font-size:12px">📊 Modo reunión</button><button class="btns" onclick="abrirVacaciones()" style="font-size:12px">🏖️ Vacaciones</button>');
   var EXTRA_T={mails:['Mails importantes','Resumen de tu bandeja — se lee en vivo, no se guarda nada'],semanas:['Punteo semanal','Repaso de tickets uno por uno — reunión de los lunes con el equipo'],calendario:['Calendario','Todos los vencimientos en un solo lugar']};
+  if(page==='obl'&&OBL_CFG)EXTRA_T.obl=[OBL_CFG.titulo,OBL_CFG.sub||''];
   if(EXTRA_T[page]){document.getElementById('tb-title').textContent=EXTRA_T[page][0];document.getElementById('tb-sub').textContent=EXTRA_T[page][1];}
   if(page==='semanas')setTimeout(function(){renderPunteo();renderSemanas();},50);
   if(page==='mails')setTimeout(function(){if(!MAILS&&!MAILS_CARGANDO&&MAILS_ERR!=='consent')cargarMails(false);else renderMails();},50);
@@ -2435,7 +2487,125 @@ function goTo(page,el){
   if(page==='fechas')setTimeout(renderFechas,50);
   if(page==='mla')setTimeout(renderMLA,50);
   if(page==='inm')setTimeout(renderInm,50);
+  if(page==='obl')setTimeout(renderObl,50);
 }
+
+// ─── OBLIGACIONES ───────────────────────────────────────────────────────────
+// Este archivo es público: acá NO va ningún texto, fecha ni contraparte. Todo sale de la lista de SharePoint
+// (con permisos propios) después del login, incluido el título de la pestaña y los nombres de las áreas.
+const LIST_OBL='Obligaciones_Legal';
+var OBL=[],OBL_CFG=null,OBL_SEL='';
+var OBL_EST=['pendiente','en curso','verificar','hecho'];
+function obPuede(u){u=u||currentUser;return !!u&&(u.perfil==='Admin'||(u.grupos||[]).indexOf('Legal')>=0||(u.grupos||[]).indexOf('Obligaciones')>=0);}
+function obEdita(){return !SIMULA&&!VER_COMO&&!!currentUser&&(currentUser.perfil==='Admin'||(currentUser.grupos||[]).indexOf('Legal')>=0);}
+function obTomar(items){
+  OBL_CFG=null;OBL=[];
+  items.forEach(function(it){var f=it.fields||{};
+    if(f.Tipo==='config'){try{OBL_CFG=JSON.parse(f.Detalle);}catch(e){console.error('Obligaciones: configuración ilegible',e);}return;}
+    if(f.Tipo!=='obligacion'||!f.Fecha)return;
+    OBL.push({id:String(it.id),k:f.Clave||'',d:f.Fecha,l:f.Area||'',t:f.Title||'',x:f.Detalle||'',s:f.Fuente||'',st:f.Estado||'pendiente',r:f.Responsable||'sin asignar',m:!!f.Mensual,sg:!!f.Sugerida});
+  });
+  OBL.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:a.l<b.l?-1:a.l>b.l?1:0;});
+  obMenu();
+}
+function obMenu(){
+  var n=document.getElementById('nav-obl');if(!n)return;
+  n.style.display=(obPuede()&&OBL_CFG&&OBL.length)?'flex':'none';
+  if(OBL_CFG)document.getElementById('nav-obl-txt').textContent=OBL_CFG.menu||OBL_CFG.titulo;
+}
+function obAreas(){return (OBL_CFG&&OBL_CFG.areas)||{};}
+// Las fechas sugeridas nunca vencen; "verificar" con fecha pasada cuenta como vencido sin cerrar
+function obVencida(i){return !i.sg&&i.st!=='hecho'&&daysTo(i.d)<0;}
+function obCls(i){return i.st==='hecho'?'ok':(obVencida(i)||i.st==='verificar')?'al':i.sg?'sg':'';}
+function obProximas(){return OBL.filter(function(i){return !i.m&&!i.sg&&i.st!=='hecho'&&daysTo(i.d)>=0;});}
+function obVencidas(){return OBL.filter(function(i){return !i.m&&obVencida(i);});}
+function obResps(){var o={'sin asignar':1,'Legal':1,'Finanzas':1,'Operaciones':1};OBL.forEach(function(i){o[i.r]=1;});return Object.keys(o).sort(function(a,b){return a==='sin asignar'?-1:b==='sin asignar'?1:a.localeCompare(b);});}
+function obSel(i,campo){
+  var ops=campo==='st'?OBL_EST:obResps(),v=i[campo];
+  return '<select data-ob="'+escHtml(i.id)+'" data-campo="'+campo+'" aria-label="'+(campo==='st'?'Estado':'Responsable')+'"'+(obEdita()?'':' disabled')+'>'
+    +ops.map(function(o){return '<option value="'+escHtml(o)+'"'+(o===v?' selected':'')+'>'+escHtml(o)+'</option>';}).join('')
+    +(campo==='r'&&obEdita()?'<option value="__otro">Otro…</option>':'')+'</select>';
+}
+function obItem(i){
+  var c=obCls(i);
+  return '<div class="ob-it"><div><b style="font-size:13px'+(c==='al'?';color:var(--rd-tx)':'')+'">'+escHtml(i.t)+'</b>'+(i.sg?' <span class="badge bdb">fecha sugerida</span>':'')+(obVencida(i)?' <span class="badge bdr">vencida</span>':'')
+    +(i.x?'<div class="ob-x">'+escHtml(i.x)+'</div>':'')+'<div class="ob-s">'+fmtDate(i.d)+' · '+escHtml(i.s)+'</div></div><div class="ob-ed">'+obSel(i,'st')+obSel(i,'r')+'</div></div>';
+}
+function renderObl(){
+  if(!document.getElementById('page-obl')||!OBL_CFG||!obPuede())return;
+  var ar=obAreas(),up=obProximas(),ve=obVencidas(),n=up[0];
+  var fijar=function(id,html){var s=document.getElementById(id),v=s.value;s.innerHTML=html;s.value=v;if(s.selectedIndex<0)s.value='';};
+  fijar('ob-fa','<option value="">Todas las áreas</option>'+Object.keys(ar).map(function(k){return '<option value="'+escHtml(k)+'">'+escHtml(ar[k])+'</option>';}).join(''));
+  var ys={};OBL.forEach(function(i){ys[i.d.slice(0,4)]=1;});
+  fijar('ob-fy','<option value="">Todos los años</option>'+Object.keys(ys).sort().map(function(y){return '<option>'+escHtml(y)+'</option>';}).join(''));
+  fijar('ob-fr','<option value="">Todos los responsables</option>'+obResps().map(function(r){return '<option value="'+escHtml(r)+'">'+escHtml(r)+'</option>';}).join(''));
+  var h='<div class="card" style="margin:0;height:100%;border-left:4px solid '+(ve.length?'var(--rd)':'var(--bl)')+'"><div class="cardht">Próximo vencimiento</div>';
+  if(n){var dd=daysTo(n.d),mm=up.filter(function(i){return i.d===n.d;}).length-1;
+    h+='<div style="font-size:40px;font-weight:700;line-height:1.1;margin:8px 0 6px">'+(dd===0?'Hoy':dd+(dd===1?' día':' días'))+'</div><div style="font-size:14px;font-weight:600">'+escHtml(n.t)+(mm?' y '+mm+' más':'')+'</div><div class="ob-s">'+fmtDate(n.d)+' · '+escHtml(n.s)+'</div>';
+  }else h+='<div style="margin-top:8px">No quedan vencimientos abiertos.</div>';
+  h+='<div style="font-size:13px;font-weight:600;margin-top:12px;color:'+(ve.length?'var(--rd-tx)':'var(--gr-tx)')+'">'+(ve.length?ve.length+(ve.length===1?' obligación vencida':' obligaciones vencidas')+' sin cerrar':'Nada vencido sin cerrar')+'</div></div>';
+  document.getElementById('ob-prox').innerHTML=h;
+  document.getElementById('ob-seis').innerHTML='<div class="card" style="margin:0;height:100%"><div class="cardht" style="margin-bottom:6px">Próximos 6</div>'+(up.slice(0,6).map(function(i){return '<div style="display:flex;gap:12px;padding:6px 0;border-top:1px solid var(--brd);font-size:13px"><span style="color:'+(obCls(i)==='al'?'var(--rd-tx)':'var(--tx3)')+';white-space:nowrap;min-width:88px">'+fmtDate(i.d)+'</span><span>'+escHtml(i.t)+'</span></div>';}).join('')||'<div class="empty">Sin vencimientos</div>')+'</div>';
+  obLinea();
+  var p90=OBL.filter(function(i){if(i.m||i.st==='hecho')return false;var d=daysTo(i.d);return d<0?obVencida(i):d<=90;}),g={},orden=[];
+  p90.forEach(function(i){var k=obVencida(i)?'v':i.d.slice(0,7);if(!g[k]){g[k]=[];orden.push(k);}g[k].push(i);});
+  document.getElementById('ob-90').innerHTML='<div class="cardh"><div class="cardht">Próximos 90 días y vencidas sin cerrar ('+p90.length+')</div></div>'+(orden.map(function(k){
+    var lab=k==='v'?'Vencidas sin cerrar':new Date(k+'-01T12:00:00').toLocaleDateString('es-AR',{month:'long',year:'numeric'});
+    return '<div style="margin-top:12px;font-weight:700;font-size:13px;margin-bottom:6px;color:'+(k==='v'?'var(--rd-tx)':'var(--bl)')+'">'+lab.charAt(0).toUpperCase()+lab.slice(1)+'</div>'+g[k].map(obItem).join('');
+  }).join('')||'<div class="empty">Nada en los próximos 90 días</div>');
+  obTabla();
+  var li=function(e){return '<div style="padding:8px 0;border-top:1px solid var(--brd);font-size:13px"><b>'+escHtml(e.t)+'</b><div class="ob-x">'+escHtml(e.x)+'</div><div class="ob-s">'+escHtml(e.s)+'</div></div>';};
+  document.getElementById('ob-sinfecha').innerHTML='<div class="cardh"><div class="cardht">Sin fecha fija</div></div><div class="ob-g2" style="margin:0"><div><div class="ob-x" style="font-weight:600;margin-bottom:6px">Ritmo</div>'+(OBL_CFG.ritmo||[]).map(li).join('')+'</div><div><div class="ob-x" style="font-weight:600;margin-bottom:6px">Disparadores</div>'+(OBL_CFG.disparadores||[]).map(li).join('')+'</div></div>';
+  document.getElementById('ob-sup').innerHTML='<div class="cardh"><div class="cardht">Supuestos</div></div><ul style="padding-left:18px;font-size:13px;color:var(--tx2)">'+(OBL_CFG.supuestos||[]).map(function(s){return '<li style="margin-bottom:6px">'+escHtml(s)+'</li>';}).join('')+'</ul>';
+}
+function obDia(i){return i.d<OBL_CFG.desde?OBL_CFG.desde:i.d;}
+function obLinea(){
+  var P=function(s){var a=s.split('-').map(Number);return new Date(a[0],a[1]-1,a[2]);};
+  var S=P(OBL_CFG.desde),E=P(OBL_CFG.hasta),sp=E-S,ar=obAreas(),grid='',mh='';
+  for(var d=new Date(S),m=0;d<E;d=new Date(S.getFullYear(),S.getMonth()+(++m),1)){
+    var y=d.getMonth()===0,x=(d-S)/sp*100;
+    var ln='<i class="ob-g'+(y?' y':'')+'" style="left:'+x+'%"></i>';grid+=ln;
+    mh+=ln+(y||m===0?'<span class="ob-mo y" style="left:'+x+'%;top:2px">'+d.getFullYear()+'</span>':'')+'<span class="ob-mo" style="left:'+x+'%;top:18px">'+d.toLocaleDateString('es-AR',{month:'short'}).replace('.','')+'</span>';
+  }
+  var now=(TODAY>=S&&TODAY<E)?'<i class="ob-now" style="left:'+((TODAY-S)/sp*100)+'%"></i>':'';
+  document.getElementById('ob-tl').innerHTML='<div class="ob-row"><div></div><div class="ob-tr" style="min-height:38px">'+mh+'</div></div>'+Object.keys(ar).map(function(l){
+    var gs={};OBL.forEach(function(i){if(i.l===l){var k=obDia(i);(gs[k]=gs[k]||[]).push(i);}});
+    var lx=[],mr=0;
+    var dots=Object.keys(gs).sort().map(function(k){
+      var a=gs[k],x=Math.max(0,Math.min(100,(P(k)-S)/sp*100)),r=0;while(lx[r]!==undefined&&x-lx[r]<3.6)r++;lx[r]=x;mr=Math.max(mr,r);
+      var c=a.some(function(i){return obCls(i)==='al';})?'al':a.every(function(i){return i.st==='hecho';})?'ok':a.every(function(i){return i.sg||i.st==='hecho';})?'sg':'';
+      var key=l+'|'+k,tt=escHtml(fmtDate(k)+' · '+a.map(function(i){return i.t;}).join(' · '));
+      return '<button class="ob-dot '+c+(a.every(function(i){return i.m;})?' sm':'')+(a.length>1?' n':'')+(OBL_SEL===key?' on':'')+'" style="left:'+x+'%;top:'+(6+r*32)+'px" data-obg="'+escHtml(key)+'" title="'+tt+'" aria-label="'+tt+'"><b>'+(a.length>1?a.length:'')+'</b></button>';
+    }).join('');
+    return '<div class="ob-row"><div class="ob-lb">'+escHtml(ar[l])+'</div><div class="ob-tr" style="min-height:'+((mr+1)*32+12)+'px">'+grid+now+dots+'</div></div>';
+  }).join('');
+  var det=document.getElementById('ob-det');if(!OBL_SEL){det.innerHTML='';return;}
+  var q=OBL_SEL.split('|'),sel=OBL.filter(function(i){return i.l===q[0]&&obDia(i)===q[1];});
+  det.innerHTML='<div style="margin-top:12px;background:var(--surf2);border-radius:10px;padding:12px 16px"><div style="font-weight:700;font-size:14px;margin-bottom:8px">'+escHtml(ar[q[0]]||'')+' · '+fmtDate(q[1])+'</div>'+sel.map(obItem).join('')+'</div>';
+}
+function obFiltradas(){
+  var v=function(id){return document.getElementById(id).value;},q=v('ob-q').trim().toLowerCase(),a=v('ob-fa'),y=v('ob-fy'),e=v('ob-fe'),r=v('ob-fr'),m=document.getElementById('ob-fm').checked,ar=obAreas();
+  return OBL.filter(function(i){return (m||!i.m)&&(!a||i.l===a)&&(!y||i.d.slice(0,4)===y)&&(!e||(e==='abierto'?i.st!=='hecho':e==='vencido'?obVencida(i):i.st===e))&&(!r||i.r===r)&&(!q||(i.t+' '+i.x+' '+i.s+' '+i.r+' '+ar[i.l]).toLowerCase().indexOf(q)>=0);});
+}
+function obTabla(){
+  if(!OBL_CFG)return;var f=obFiltradas(),ar=obAreas();
+  document.getElementById('ob-cnt').textContent=f.length+(f.length===1?' obligación':' obligaciones');
+  document.getElementById('ob-tabla').innerHTML='<thead><tr><th>Fecha</th><th>Área</th><th>Obligación</th><th>Fuente</th><th>Estado</th><th>Responsable</th></tr></thead><tbody>'+(f.map(function(i){
+    return '<tr class="'+obCls(i)+'"><td style="white-space:nowrap;font-weight:600">'+fmtDate(i.d)+(i.sg?'<div class="ob-s">sugerida</div>':'')+'</td><td>'+escHtml(ar[i.l]||i.l)+'</td><td style="min-width:260px"><b>'+escHtml(i.t)+'</b>'+(i.x?'<div class="ob-x">'+escHtml(i.x)+'</div>':'')+'</td><td class="ob-s">'+escHtml(i.s)+'</td><td>'+obSel(i,'st')+'</td><td>'+obSel(i,'r')+'</td></tr>';
+  }).join('')||'<tr><td colspan="6" class="empty">Sin resultados</td></tr>')+'</tbody>';
+}
+// Se guarda en SharePoint; si falla, vuelve al valor anterior. El historial de cambios queda en las versiones de la lista.
+async function obGuardar(id,campo,valor){
+  var i=OBL.find(function(o){return o.id===id;});if(!i)return;
+  if(!obEdita()){showToast('Tu perfil es de solo lectura');renderObl();return;}
+  if(valor==='__otro'){valor=(prompt('Responsable:',i.r==='sin asignar'?'':i.r)||'').trim().slice(0,120);if(!valor){renderObl();return;}}
+  var antes=i[campo];if(antes===valor)return;
+  i[campo]=valor;renderObl();
+  try{await updateListItem(LIST_OBL,id,campo==='st'?{Estado:valor}:{Responsable:valor});showToast('Guardado');renderDash();}
+  catch(e){i=OBL.find(function(o){return o.id===id;});if(i)i[campo]=antes;renderObl();showToast('No se pudo guardar: '+e.message,true);}
+}
+document.addEventListener('change',function(e){var d=e.target&&e.target.dataset;if(d&&d.ob)obGuardar(d.ob,d.campo,e.target.value);});
+document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('[data-obg]');if(!b)return;OBL_SEL=OBL_SEL===b.dataset.obg?'':b.dataset.obg;obLinea();});
 
 // ─── PROYECTOS (tickets grandes con pipeline de hitos) ─────────────────────
 var TK_VISTA='todos'; // 'todos' o 'proy' = solo tickets complejos
@@ -2624,6 +2794,7 @@ function aplicarMenuUsuario(u,snap){
   set('nav-semanas',(u.perfil==='Admin'||u.perfil==='Lectura'||legalUser(u.ini))?'flex':'none');
   set('nav-mails',(typeof MAILS_ACTIVO!=='undefined'&&MAILS_ACTIVO&&u.perfil==='Admin')?'flex':'none');
   set('nav-calendario',(u.perfil!=='Solicitante'&&!u.mlaOnly)?'flex':'none');
+  set('nav-obl',(obPuede(u)&&OBL_CFG)?'flex':'none');
   set('sync-btn',u.mlaOnly?'none':'');
   set('setup-btn-wrap',u.perfil==='Admin'?'flex':'none');
   var dash=u.perfil!=='Solicitante'&&!u.mlaOnly;set('btn-repaso',dash?'inline-block':'none');set('btn-pantalla',dash?'inline-block':'none');
