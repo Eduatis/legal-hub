@@ -1519,7 +1519,7 @@ async function refrescarTicketsSolo(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261222-1';
+var HUB_BUILD='20261222-2';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -2497,7 +2497,8 @@ const LIST_OBL='Obligaciones_Legal';
 var OBL=[],OBL_CFG=null,OBL_SEL='';
 var OBL_EST=['pendiente','en curso','verificar','hecho'];
 function obPuede(u){u=u||currentUser;return !!u&&(u.perfil==='Admin'||(u.grupos||[]).indexOf('Legal')>=0||(u.grupos||[]).indexOf('Obligaciones')>=0);}
-function obEdita(){return !SIMULA&&!VER_COMO&&!!currentUser&&(currentUser.perfil==='Admin'||(currentUser.grupos||[]).indexOf('Legal')>=0);}
+// Solo el Admin edita (en SharePoint el resto tiene permiso de lectura)
+function obEdita(){return !SIMULA&&!VER_COMO&&!!currentUser&&currentUser.perfil==='Admin';}
 function obTomar(items){
   OBL_CFG=null;OBL=[];
   items.forEach(function(it){var f=it.fields||{};
@@ -7721,11 +7722,13 @@ async function piaCerrarPedido(rs,p){
 // Al enviar: se actualiza el ticket al instante (nota interna, etapa, fecha, espera) y Dwight redacta el avance
 // para cada solicitante, que la persona publica con un clic. Todo queda registrado en Pedidos_Punteo (Tipo 'diario')
 // para el seguimiento de Eduardo: cuándo se abrió, cuánto tardó, qué se actualizó y si se publicó.
-var DIARIO_PERSONAS=['CS'] /* ST cuando Edu lo pida */, DIARIO_SALTEAR=[1] /* lunes: punteo manual de Edu */, DIARIO_MAX=6, DIARIO_HORA=17, DIARIO_DESDE='2026-12-18';
+var DIARIO_PERSONAS=['CS','ST'], DIARIO_INICIO={ST:'2026-12-22'}, DIARIO_SALTEAR=[1] /* lunes: punteo manual de Edu */, DIARIO_MAX=6, DIARIO_HORA=17, DIARIO_DESDE='2026-12-18';
 var DIA={};
 function diarioAplica(ini){return DIARIO_PERSONAS.indexOf(ini)>=0;}
 function diarioHoyToca(){var d=new Date().getDay();return d>0&&d<6&&DIARIO_SALTEAR.indexOf(d)<0;}
 function diarioFecha(t){return t.venc||t.deadline||'';}
+// ¿Tenía algún ticket abierto ese día? (sin tickets no hay nada que actualizar y no cuenta como falta)
+function diarioTenia(ini,k){return tickets.some(function(t){return t.resp===ini&&String(t.fecha||'').slice(0,10)<=k&&(t.estado!=='Resuelto'||String(t.cierreTs||'').slice(0,10)>=k);});}
 function diarioTickets(ini){
   return tickets.filter(function(t){var f=diarioFecha(t);return t.resp===ini&&t.estado!=='Resuelto'&&f&&daysTo(f)<=7;})
     .sort(function(a,b){return diarioFecha(a)<diarioFecha(b)?-1:1;}).slice(0,DIARIO_MAX);
@@ -7876,8 +7879,8 @@ function diarioSeguimientoHTML(){
   var dias=diarioDiasHabiles(20), E=escHtml, hoy=todayStr();
   if(!dias.length)return '<div style="font-size:13px;color:var(--tx2)">Arranca el '+fmtDate(DIARIO_DESDE)+'. Acá vas a ver, por persona y por día, si la hicieron, a qué hora, cuánto tardaron, qué se actualizó y cuántos avances les llegaron a los solicitantes.</div>';
   return DIARIO_PERSONAS.map(function(ini){
-    var filas=dias.map(function(k){var p=diarioFila(ini,k);return {k:k,p:p,m:p?diarioMetr(p):{}};});
-    var hechas=filas.filter(function(x){return x.p&&x.p.estado==='hecha';}), cerr=filas.filter(function(x){return x.k!==hoy;});
+    var filas=dias.filter(function(k){return k>=(DIARIO_INICIO[ini]||DIARIO_DESDE);}).map(function(k){var p=diarioFila(ini,k);return {k:k,p:p,m:p?diarioMetr(p):{},sin:!p&&!diarioTenia(ini,k)};});
+    var hechas=filas.filter(function(x){return x.p&&x.p.estado==='hecha';}), cerr=filas.filter(function(x){return x.k!==hoy&&!x.sin;});
     var mins=hechas.map(function(x){return x.m.i&&x.m.f?(new Date(x.m.f)-new Date(x.m.i))/60000:null;}).filter(function(v){return v!=null;}).sort(function(a,b){return a-b;});
     var sum=function(k){return hechas.reduce(function(s,x){return s+(+x.m[k]||0);},0);};
     var pct=cerr.length?Math.round(cerr.filter(function(x){return x.p&&x.p.estado==='hecha';}).length*100/cerr.length):null;
@@ -7886,7 +7889,7 @@ function diarioSeguimientoHTML(){
       +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">'+kpi(pct==null?'—':pct+'%','días hechos')+kpi(mins.length?Math.round(mins[mins.length>>1])+' min':'—','duración típica')+kpi(sum('n'),'tickets repasados')+kpi(sum('av'),'con avance')+kpi(sum('rep'),'fechas reprogramadas')+kpi(sum('pub'),'avances que vio el solicitante')+'</div>'
       +'<table class="dtable" style="font-size:12px;width:100%"><tr><th>Día</th><th>Estado</th><th>Hora</th><th>Min</th><th>Tickets</th><th>✅/⏸/⏳</th><th>Reprog.</th><th>Publicados</th></tr>'
       +filas.map(function(x){var p=x.p,m=x.m,hh=function(ts){return ts?new Date(ts).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false}):'';};
-        var est=p&&p.estado==='hecha'?(new Date(m.f).getHours()<DIARIO_HORA?'⏩ Adelantada':'✅ Hecha'):x.k===hoy?'⏳ Pendiente':'✗ No se hizo';
+        var est=p&&p.estado==='hecha'?(new Date(m.f).getHours()<DIARIO_HORA?'⏩ Adelantada':'✅ Hecha'):x.sin?'— Sin tickets':x.k===hoy?'⏳ Pendiente':'✗ No se hizo';
         if(p&&p.estado!=='hecha'&&m.pos)est+=' · ⏰ pospuesta '+m.pos;else if(p&&p.estado==='hecha'&&m.pos)est+=' (pospuesta '+m.pos+')';
         return '<tr><td>'+fmtDate(x.k)+'</td><td>'+est+'</td><td>'+hh(m.f)+'</td><td>'+(m.i&&m.f?Math.max(1,Math.round((new Date(m.f)-new Date(m.i))/60000)):'')+'</td><td>'+(m.n!=null?m.n:'')+'</td><td>'+(m.n!=null?(m.av||0)+'/'+(m.sa||0)+'/'+(m.es||0):'')+'</td><td>'+(m.rep||'')+'</td><td>'+(m.pub!=null?m.pub:(p&&p.estado==='hecha'?'sin publicar':''))+'</td></tr>';}).join('')
       +'</table></div>';
@@ -8086,7 +8089,7 @@ function renderAvisosLegal(){
   var da=diarioAviso();
   if(da&&da.tipo==='hacer')items.push({k:'diario',ico:'🗓️',n:da.n,lbl:'para tu actualización diaria'+(da.tarde?'':' (podés adelantarla)'),col:'#7C3AED',html:'',fuerte:da.tarde,go:'abrirDiario()'});
   if(da&&da.tipo==='publicar')items.push({k:'diariopub',ico:'🤖',n:null,lbl:'Dwight redactó los avances de hoy: publicalos',col:'#7C3AED',html:'',fuerte:true,go:'abrirDiario()'});
-  if(currentUser.perfil==='Admin'&&!SIMULA&&PEDPUN){var hoyD=DIARIO_PERSONAS.map(function(i){var p=diarioFila(i);return primerNombre(vacNombre(i))+(p&&p.estado==='hecha'?' ✓':' –');}).join(' · ');items.push({k:'diarioseg',ico:'📈',n:null,lbl:'Actualización diaria: '+hoyD,col:'var(--tx2)',html:diarioSeguimientoHTML()});}
+  if(currentUser.perfil==='Admin'&&!SIMULA&&PEDPUN){var hoyD=DIARIO_PERSONAS.map(function(i){var p=diarioFila(i);return primerNombre(vacNombre(i))+(p&&p.estado==='hecha'?' ✓':diarioTenia(i,todayStr())?' –':' (sin tickets)');}).join(' · ');items.push({k:'diarioseg',ico:'📈',n:null,lbl:'Actualización diaria: '+hoyD,col:'var(--tx2)',html:diarioSeguimientoHTML()});}
   var pp=pedidosPunteoHTML(), npp=cuenta(pp,/abrirPedidoPIA\(/g);
   add('dwight','🤖',npp||null,npp?(npp===1?'pedido de Dwight':'pedidos de Dwight'):'Pedidos de Dwight','#7C3AED',pp,!!npp);
   var ns=ticketsNuevosDesde();add('nuevos','🆕',ns.length,ns.length===1?'ticket nuevo':'tickets nuevos','#7C3AED',ns.length?nuevosDesdeHTML():'');
