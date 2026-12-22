@@ -125,7 +125,7 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
 @media(max-width:640px){.ob-lb2{padding-left:4px}.ob-lh small{display:block;margin:2px 0 0}.ob-lh .f{min-width:54px;white-space:normal}}
 .ob-ch{font:inherit;font-size:12px;padding:4px 10px;border-radius:14px;border:1px solid var(--brd2);background:var(--surf);color:var(--tx);cursor:pointer;white-space:nowrap}.ob-ch.ok{background:var(--gr-bg);color:var(--gr-tx);border-color:transparent}.ob-ch.al{background:var(--rd-bg);color:var(--rd-tx);border-color:transparent}.ob-ch.sg{border-style:dashed;border-color:var(--bl)}
 .ob-av{color:var(--tx3)}.ob-av.n,.ob-av.k{color:var(--bl);font-weight:600}.ob-av.v{color:#b91c1c;font-weight:600}
-.ob-red{display:grid;gap:8px;border:1px solid var(--brd2);border-radius:10px;padding:12px;background:var(--surf2)}.ob-red textarea{width:100%;font:inherit;font-size:13px;line-height:1.5;margin-top:4px}.ob-red input[type=date]{display:block;width:auto;margin-top:4px}.ob-rl{font-size:12px;color:var(--tx2);font-weight:600}.ob-red .ob-ch.on{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+.ob-red{display:grid;gap:8px;border:1px solid var(--brd2);border-radius:10px;padding:12px;background:var(--surf2)}.ob-red textarea{width:100%;font:inherit;font-weight:400;font-size:13px;line-height:1.5;margin-top:4px}.ob-red input[type=date]{display:block;width:auto;margin-top:4px}.ob-rl{font-size:12px;color:var(--tx2);font-weight:600}.ob-red .ob-ch.on{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
 .ob-ok2{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#ecfdf5;color:#065f46;border-radius:8px;padding:8px 12px}
 .ob-hi{display:grid;gap:6px}.ob-hi summary{cursor:pointer}.ob-hi summary small{color:var(--tx3);margin-left:8px}.ob-tx{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 4px 14px;padding-left:10px;border-left:2px solid var(--brd2);line-height:1.5;max-height:320px;overflow:auto}
 .ob-ed{display:flex;gap:6px;flex-wrap:wrap}.ob-ed select,#ob-tabla select{width:auto;min-width:112px;max-width:180px;font-size:12px;padding:5px 26px 5px 8px}
@@ -1541,7 +1541,7 @@ async function refrescarTicketsSolo(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261222-6';
+var HUB_BUILD='20261222-7';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -2744,6 +2744,7 @@ function obmFecha(v){var m=/^(\d\d?)\/(\d\d?)\/(\d{4})(?: (\d\d?):(\d\d):(\d\d))
 function obmDe(it){var f=it.fields||{},u=it.webUrl||'';
   return {id:String(it.id),o:f.ObId||'',tp:f.Tipo||'',st:f.Estado||'',p:f.Para||'',n:f.Nombres||'',de:(f.De||'').toLowerCase(),f:obmFecha(f.Fecha)||it.createdDateTime||'',t:f.Title||'',x:f.Texto||'',rc:obmFecha(f.Recordar).slice(0,10),re:obmFecha(f.Recordado).slice(0,10),mk:f.Marca||'',lk:/^https:\/\/outlook\./.test(f.Link||'')?f.Link:'',adj:f.Attachments&&/^https:\/\//.test(u)?u.replace(/[^\/]*$/,'')+'DispForm.aspx?ID='+it.id:''};
 }
+function obmLimpio(t){return t.replace(/\r/g,'').replace(/\[cid:[^\]]*\]/g,'').replace(/\n\s*(Atención: Este correo electrónico contiene|Warning: this email contains)[\s\S]*$/,'').replace(/\n\s*\n\s*\n+/g,'\n\n').trim();}
 function obmDeObl(id){return OBM.filter(function(m){return m.o===id;});}
 function obCita(i){return ((OBL_CFG&&OBL_CFG.fuentes)||[]).reduce(function(s,p){return s.split(p[0]).join(p[1]);},i.s);}
 // Lo que cuenta es lo que contesta el destinatario, no lo que el propio Admin escribe en el hilo
@@ -2772,26 +2773,29 @@ function obmHist(i){
       cab=m.st==='error'?'No se pudo enviar a '+escHtml(m.n)+' <button class="btnsm" data-obm="reint" data-id="'+m.id+'">Reintentar</button>':(m.st==='a_enviar'?'Enviando a ':'Aviso a ')+escHtml(m.n);
       ex=m.re==='error'?'no se pudo enviar el recordatorio':m.re==='omitido'?'sin recordatorio: ya estaba cumplida':m.re?'recordatorio enviado el '+obCorta(m.re):m.rc?'recordatorio: '+obCorta(m.rc,1):'';
     }else cab='Respuesta de '+escHtml(m.n||m.de)+(m.st==='nueva'&&obmAjena(m)?' <span class="badge bdb">nueva</span>':'');
-    return '<details'+(m.tp==='respuesta'?' open':'')+'><summary><span>'+cab+'</span><small>'+fh+(ex?' · '+escHtml(ex):'')+'</small></summary><div class="ob-tx">'+escHtml(m.x.slice(0,6000))+'</div>'
+    return '<details'+(m.tp==='respuesta'?' open':'')+'><summary><span>'+cab+'</span><small>'+fh+(ex?' · '+escHtml(ex):'')+'</small></summary><div class="ob-tx">'+escHtml(obmLimpio(m.x).slice(0,6000))+'</div>'
       +(m.adj||m.lk?'<div class="ob-s">'+(m.adj?'<a href="'+escHtml(m.adj)+'" target="_blank" rel="noopener">Ver adjuntos</a> ':'')+(m.lk?'<a href="'+escHtml(m.lk)+'" target="_blank" rel="noopener">Abrir en Outlook</a>':'')+'</div>':'')+'</details>';
   }).join('')+'</div>';
   return h;
 }
 function obmContactos(){return (OBL_CFG&&OBL_CFG.contactos)||[];}
-function obmPlantilla(i,t,ns){
-  var mx=obMax(i).f,d={nombre:ns.map(function(n){return n.split(' ')[0];}).join(' y ')||'…',que:obTit(i),fecha:fmtDate(i.d)+(i.sg&&mx?' (máximo del contrato: '+fmtDate(mx)+')':''),cita:obCita(i),detalle:i.x||'-'};
-  return String(t||'').replace(/\{(\w+)\}/g,function(m,k){return k in d?d[k]:m;});
+// En la plantilla, {uno|varios} elige según la cantidad de destinatarios; la línea del detalle (nota interna) solo va si se la suma
+function obmPlantilla(i,t,ns,det){
+  if(!det||!i.x)t=String(t||'').replace(/^.*\{detalle\}.*\n?/gm,'');
+  var mx=obMax(i).f,d={nombre:ns.map(function(n){return n.split(' ')[0];}).join(', ').replace(/, ([^,]*)$/,function(m,u){return (/^h?[ií]/i.test(u)?' e ':' y ')+u;})||'…',que:obTit(i),fecha:fmtDate(i.d)+(i.sg&&mx?' (máximo del contrato: '+fmtDate(mx)+')':''),cita:obCita(i),detalle:i.x||'-'};
+  return String(t||'').replace(/\{([^{}|]*)\|([^{}|]*)\}/g,function(m,a,b){return ns.length>1?b:a;}).replace(/\{(\w+)\}/g,function(m,k){return k in d?d[k]:m;});
 }
 function obmNombres(r){return r.sel.map(function(m){var c=obmContactos().find(function(c){return c.m===m;});return c?c.n:m.split('@')[0].split('.').map(function(p){return p.charAt(0).toUpperCase()+p.slice(1);}).join(' ');});}
 function obmAbrir(i){
   var d=new Date(i.d+'T12:00:00');d.setDate(d.getDate()-14);var rc=obIso(d);
-  OBL_RED={id:i.id,sel:[],otro:'',txt:'',tocado:false,rc:daysTo(rc)>0?rc:''};OBL_RED.txt=obmPlantilla(i,OBL_CFG.mail.cuerpo,[]);renderObl();
+  OBL_RED={id:i.id,sel:[],otro:'',txt:'',tocado:false,det:false,rc:daysTo(rc)>0?rc:''};OBL_RED.txt=obmPlantilla(i,OBL_CFG.mail.cuerpo,[]);renderObl();
 }
 function obmForm(i){
   var r=OBL_RED,cs=obmContactos();
   return '<div class="ob-red"><div class="ob-rl">Para</div><div class="ob-chs">'+cs.map(function(c){var on=r.sel.indexOf(c.m)>=0;return '<button class="ob-ch'+(on?' on':'')+'" aria-pressed="'+on+'" data-obm="para" data-m="'+escHtml(c.m)+'">'+escHtml(c.n)+'</button>';}).join('')
     +r.sel.filter(function(m){return !cs.some(function(c){return c.m===m;});}).map(function(m){return '<button class="ob-ch on" data-obm="para" data-m="'+escHtml(m)+'" title="Quitar">'+escHtml(m)+' ×</button>';}).join('')
     +'<button class="ob-ch" data-obm="otro">Otra persona…</button></div>'
+    +(i.x?'<div class="ob-chs"><button class="ob-ch'+(r.det?' on':'')+'" aria-pressed="'+r.det+'" data-obm="det">Incluir mi nota del detalle</button><span class="ob-s">Es tu nota interna: revisala antes de mandarla.</span></div>':'')
     +'<label class="ob-rl">Mensaje<textarea data-obmi="txt" rows="16">'+escHtml(r.txt)+'</textarea></label>'
     +'<label class="ob-rl">Recordatorio automático<input type="date" data-obmi="rc" value="'+escHtml(r.rc)+'"></label><div class="ob-s">'+(r.rc?'Ese día se manda solo, salvo que ya esté cumplida.':'Faltan menos de dos semanas: si querés un recordatorio, elegí la fecha.')+'</div>'
     +'<div class="ob-ed"><button class="btnp" data-obm="enviar"'+(r.env?' disabled':'')+'>Enviar mail</button><button class="btnsm" data-obm="cerrar">Cancelar</button></div></div>';
@@ -2821,13 +2825,14 @@ document.addEventListener('click',function(e){
   if(a==='abrir'&&i)obmAbrir(i);
   else if(a==='cerrar'){OBL_RED=null;renderObl();}
   else if(a==='enviar')obmEnviar();
+  else if(a==='det'&&r&&i){r.det=!r.det;if(!r.tocado)r.txt=obmPlantilla(i,OBL_CFG.mail.cuerpo,obmNombres(r),r.det);else if(r.det)r.txt+='\n\nDetalle: '+i.x;renderObl();}
   else if(a==='hecho')obGuardar(id,'st','hecho');
   else if(a==='reint'){updateListItem(LIST_OBM,id,{Estado:'a_enviar'}).then(function(){showToast('Se vuelve a intentar');obmCargar(true);}).catch(function(x){showToast('No se pudo reintentar: '+x.message,true);});}
   else if((a==='para'||a==='otro')&&r&&i){
     var m=b.dataset.m;
     if(a==='otro'){m=(prompt('Mail de la persona (@atis-group.com):','')||'').trim().toLowerCase();if(!m)return;if(!/^[a-z0-9._-]+@atis-group\.com$/.test(m)){showToast('Tiene que ser un mail @atis-group.com',true);return;}if(r.sel.indexOf(m)>=0)return;}
     var p=r.sel.indexOf(m);if(p>=0)r.sel.splice(p,1);else r.sel.push(m);
-    if(!r.tocado)r.txt=obmPlantilla(i,OBL_CFG.mail.cuerpo,obmNombres(r));
+    if(!r.tocado)r.txt=obmPlantilla(i,OBL_CFG.mail.cuerpo,obmNombres(r),r.det);
     renderObl();
   }
 });
