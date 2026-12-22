@@ -110,9 +110,19 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
 .ob-dot.on b{outline:3px solid var(--am);outline-offset:2px}
 .ob-it{display:flex;gap:8px 16px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--brd)}.ob-it>div:first-child{flex:1;min-width:240px}
 .ob-x{font-size:12px;color:var(--tx2);margin-top:2px}.ob-s{font-size:11px;color:var(--tx3);margin-top:2px}
+.ob-per{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:14px}.ob-per select{width:auto;font-size:12px;padding:6px 26px 6px 10px;border-radius:16px}
+.ob-pb{font:inherit;font-size:13px;padding:6px 14px;border-radius:16px;border:1px solid var(--brd2);background:var(--surf);color:var(--tx);cursor:pointer}.ob-pb.on{background:var(--bl);border-color:var(--bl);color:#fff;font-weight:600}
 .ob-mx{font-size:12px;color:var(--tx);margin-top:4px}.ob-mx.f b{color:var(--am-tx)}
-.ob-gr{border-top:1px solid var(--brd);padding:12px 0}.ob-gr summary{cursor:pointer;font-weight:700;font-size:14px}
-.ob-fi{display:flex;gap:6px 16px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--brd);font-size:13px}.ob-gr>.ob-x{margin-bottom:8px}.ob-fi>div:first-child{flex:1;min-width:240px}.ob-chs{display:flex;gap:6px;flex-wrap:wrap;align-items:center;max-width:560px}
+.ob-chs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ob-kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:14px}.ob-kp .card{margin:0;display:flex;gap:14px;align-items:center;font-size:13px}.ob-kp .card>b{font-size:26px;line-height:1;white-space:nowrap;color:var(--bl)}.ob-kp .v>b{color:var(--rd-tx)}
+.ob-ag{display:flex;gap:2px;background:var(--surf2);border-radius:8px;padding:2px}.ob-ag button{font:inherit;font-size:12px;border:0;background:none;color:var(--tx2);padding:5px 10px;border-radius:6px;cursor:pointer}.ob-ag .on{background:var(--surf);color:var(--tx);font-weight:600}
+.ob-gt{font-size:12px;font-weight:700;color:var(--tx2);margin:16px 0 4px}.ob-gt:first-child{margin-top:4px}.ob-gt span{font-weight:400;color:var(--tx3)}.ob-gt.v{color:var(--rd-tx)}.ob-gh{font-family:inherit;display:block;border:0;background:none;padding:6px 0;cursor:pointer}
+.ob-l{border-top:1px solid var(--brd)}.ob-lh{font:inherit;width:100%;display:flex;gap:12px;align-items:center;text-align:left;border:0;background:none;color:var(--tx);padding:10px 4px;cursor:pointer}.ob-lh:hover{background:var(--surf2)}
+.ob-lh .f{min-width:84px;font-size:13px;color:var(--tx2);white-space:nowrap}.ob-lh .f.v{color:var(--rd-tx)}.ob-lh .t{flex:1;font-size:14px;font-weight:500;min-width:0}.ob-lh small{font-size:12px;font-weight:400;color:var(--tx3);margin-left:8px}.ob-lh i{font-style:normal;font-size:18px;color:var(--tx3);line-height:1}.ob-l.ab .ob-lh i{transform:rotate(90deg)}.ob-l.ok .t{color:var(--tx3);font-weight:400}
+.ob-lb2{padding:2px 4px 16px 100px;font-size:13px;color:var(--tx2);display:grid;gap:8px;max-width:900px}.ob-lb2 p{margin:0;line-height:1.5}.ob-lb2 .ob-mx{margin:0;font-size:13px}
+.ob-pl{margin-bottom:14px}.ob-pl summary{cursor:pointer;font-weight:600;font-size:14px}.ob-pl[open] summary{margin-bottom:12px}
+.ob-ley{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--tx2)}.ob-ley span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px;background:var(--bl)}.ob-ley .r:before{background:var(--rd)}.ob-ley .h:before{background:var(--tx3)}.ob-ley .s:before{background:none;border:2px dashed var(--bl);width:7px;height:7px}
+@media(max-width:640px){.ob-lb2{padding-left:4px}.ob-lh small{display:block;margin:2px 0 0}.ob-lh .f{min-width:54px;white-space:normal}}
 .ob-ch{font:inherit;font-size:12px;padding:4px 10px;border-radius:14px;border:1px solid var(--brd2);background:var(--surf);color:var(--tx);cursor:pointer;white-space:nowrap}.ob-ch.ok{background:var(--gr-bg);color:var(--gr-tx);border-color:transparent}.ob-ch.al{background:var(--rd-bg);color:var(--rd-tx);border-color:transparent}.ob-ch.sg{border-style:dashed;border-color:var(--bl)}
 .ob-ed{display:flex;gap:6px;flex-wrap:wrap}.ob-ed select,#ob-tabla select{width:auto;min-width:112px;max-width:180px;font-size:12px;padding:5px 26px 5px 8px}
 .ob-ed select:disabled,#ob-tabla select:disabled{opacity:1;color:var(--tx);background:var(--surf2)}
@@ -622,17 +632,19 @@ body.es-admin .solo-admin{display:block!important}
 
       <!-- OBLIGACIONES: los textos, fechas y títulos salen de SharePoint (lista con permisos propios), nunca de este archivo -->
       <div class="pageview" id="page-obl">
-        <div class="ob-g2"><div id="ob-prox"></div><div id="ob-seis"></div></div>
+        <div class="ob-per" id="ob-per" role="group" aria-label="Período"></div>
+        <div class="ob-kp" id="ob-prox"></div>
+        <div class="card" style="margin-bottom:14px">
+          <div class="cardh"><div class="cardht" id="ob-ltit"></div><div class="ob-ag" id="ob-ag" role="group" aria-label="Agrupar"></div></div>
+          <div id="ob-lista"></div>
+        </div>
         <div class="card" style="margin-bottom:14px">
           <div class="cardh"><div class="cardht">Línea de tiempo</div></div>
           <div class="dwrap"><div class="ob-tl" id="ob-tl"></div></div>
-          <div class="ob-s" style="margin-top:10px">Tocá un punto para ver qué hay ese día; el número indica cuántas coinciden. <b style="color:var(--rd-tx)">Rojo</b>: vencido o a verificar. <b>Gris</b>: hecho. <b style="color:var(--bl)">Borde punteado</b>: fecha sugerida, no es un vencimiento; pasa a rojo si se cumple su máximo legal. Puntos chicos: cuentas mensuales. La línea roja es hoy.</div>
+          <div class="ob-ley"><span class="r">Vencida o a verificar</span><span class="a">Pendiente</span><span class="s">Fecha sugerida</span><span class="h">Hecha</span></div>
           <div id="ob-det"></div>
         </div>
-        <div class="card" style="margin-bottom:14px" id="ob-90"></div>
-        <div class="card" style="margin-bottom:14px" id="ob-grupos"></div>
-        <div class="card" style="margin-bottom:14px">
-          <div class="cardh"><div class="cardht">Todas las obligaciones con fecha</div><div class="ob-s" id="ob-cnt"></div></div>
+        <details class="card ob-pl"><summary>Buscar y ver la tabla completa <span class="ob-s" id="ob-cnt"></span></summary>
           <div class="filters">
             <div class="sbox"><input type="text" id="ob-q" placeholder="Buscar..." oninput="obTabla()" style="padding-left:10px"></div>
             <select class="fsel" id="ob-fa" onchange="obTabla()"></select>
@@ -640,12 +652,12 @@ body.es-admin .solo-admin{display:block!important}
             <select class="fsel" id="ob-fy" onchange="obTabla()"></select>
             <select class="fsel" id="ob-fe" onchange="obTabla()"><option value="">Cualquier estado</option><option value="abierto">Abiertas</option><option value="vencido">Vencidas</option><option>pendiente</option><option>en curso</option><option>verificar</option><option>hecho</option></select>
             <select class="fsel" id="ob-fr" onchange="obTabla()"></select>
-            <label style="display:flex;gap:6px;align-items:center;font-size:12px;cursor:pointer"><input type="checkbox" id="ob-fm" onchange="obTabla()" style="width:auto"> Incluir cuentas mensuales</label>
+            <label id="ob-fml" style="display:flex;gap:6px;align-items:center;font-size:12px;cursor:pointer"><input type="checkbox" id="ob-fm" onchange="obTabla()" style="width:auto"> Incluir cuentas mensuales</label>
           </div>
           <div class="dwrap"><table class="dtable" id="ob-tabla"></table></div>
-        </div>
-        <div class="card" style="margin-bottom:14px" id="ob-sinfecha"></div>
-        <div class="card" id="ob-sup"></div>
+        </details>
+        <details class="card ob-pl"><summary>Sin fecha fija: ritmo y avisos</summary><div id="ob-sinfecha"></div></details>
+        <details class="card ob-pl"><summary>Supuestos con los que se calcularon las fechas</summary><div id="ob-sup"></div></details>
       </div>
 
       <!-- ANALYTICS -->
@@ -1525,7 +1537,7 @@ async function refrescarTicketsSolo(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261222-3';
+var HUB_BUILD='20261222-4';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -2530,11 +2542,34 @@ function obVencida(i){return i.st!=='hecho'&&(i.sg?!!i.mx&&daysTo(i.mx)<0:daysTo
 function obCls(i){return i.st==='hecho'?'ok':(obVencida(i)||i.st==='verificar')?'al':i.sg?'sg':'';}
 function obProximas(){return OBL.filter(function(i){return !i.m&&!i.sg&&i.st!=='hecho'&&daysTo(i.d)>=0;});}
 // Si el máximo legal tiene su propio registro (mk), se cuenta una sola vez
-function obVencidas(){return OBL.filter(function(i){return !i.m&&obVencida(i)&&!(i.sg&&i.mk&&OBL.some(function(o){return o.k===i.mk;}));});}
+function obVencidas(){return OBL.filter(function(i){return obVencida(i)&&!(i.sg&&i.mk&&OBL.some(function(o){return o.k===i.mk;}));});}
 // Fecha máxima legal y su fundamento: sin fecha sugerida, el máximo es la propia fecha; si solo hay texto, no hay fecha cierta
 function obMax(i){
   var f=i.mx||(!i.sg&&!i.mt?i.d:''),falta=i.sg&&!i.mx;
   return {f:f,h:'<div class="ob-mx'+(falta?' f':'')+'"><b>Máximo legal: '+(f?fmtDate(f):falta?'falta definir':'sin fecha fija')+'</b>'+(i.mt?' · '+escHtml(i.mt):'')+'</div>'};
+}
+// Período a la vista: '3m' (de este mes hasta fin del tercer mes siguiente), un trimestre 'aaaa-Qn' o 'todo'
+var OBL_PER='3m';try{OBL_PER=localStorage.getItem('hub_obl_per')||'3m';}catch(e){}
+function obIso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function obTrim(s){return s.slice(0,4)+'-Q'+Math.ceil(+s.slice(5,7)/3);}
+function obRango(){
+  var q=/^(\d{4})-Q([1-4])$/.exec(OBL_PER),y=TODAY.getFullYear(),m=TODAY.getMonth();
+  if(q)return {a:obIso(new Date(+q[1],q[2]*3-3,1)),b:obIso(new Date(+q[1],q[2]*3,0))};
+  if(OBL_PER==='todo'){var u=OBL.length?OBL[OBL.length-1].d:'',h=obIso(new Date(+OBL_CFG.hasta.slice(0,4),+OBL_CFG.hasta.slice(5,7)-1,0));return {a:OBL_CFG.desde,b:u>h?obIso(new Date(+u.slice(0,4),+u.slice(5,7),0)):h};}
+  return {a:obIso(new Date(y,m,1)),b:obIso(new Date(y,m+4,0))};
+}
+// En '3m' también entra lo abierto de antes: si no, algo vencido dejaría de verse
+function obEnPer(i,r){r=r||obRango();return OBL_PER==='todo'||(i.d>=r.a&&i.d<=r.b)||(OBL_PER==='3m'&&i.d<r.a&&i.st!=='hecho');}
+function obPeriodo(p){OBL_PER=p;OBL_SEL='';try{localStorage.setItem('hub_obl_per',p);}catch(e){}renderObl();}
+function obPerNom(){var r=obRango();return OBL_PER==='todo'?'todo':OBL_PER==='3m'?'hasta el '+fmtDate(r.b):obPer(OBL_PER);}
+function obBarra(){
+  var qs={};OBL.forEach(function(i){qs[obTrim(i.d)]=1;});
+  var hoy=obTrim(obIso(TODAY)),fut=Object.keys(qs).sort().filter(function(q){return q>=hoy;}),bot=fut.slice(0,4),mas=Object.keys(qs).sort().filter(function(q){return bot.indexOf(q)<0;});
+  if(OBL_PER!=='3m'&&OBL_PER!=='todo'&&!qs[OBL_PER])OBL_PER='3m';
+  var b=function(k,t){return '<button class="ob-pb'+(OBL_PER===k?' on':'')+'" aria-pressed="'+(OBL_PER===k)+'" onclick="obPeriodo(\''+k+'\')">'+escHtml(t)+'</button>';};
+  document.getElementById('ob-per').innerHTML=b('3m','Próximos 3 meses')+bot.map(function(q){return b(q,obPer(q));}).join('')
+    +(mas.length?'<select aria-label="Otro trimestre" onchange="if(this.value)obPeriodo(this.value)"><option value="">Otro trimestre…</option>'+mas.map(function(q){return '<option value="'+q+'"'+(OBL_PER===q?' selected':'')+'>'+obPer(q)+'</option>';}).join('')+'</select>':'')+b('todo','Todo');
+  var t=OBL_PER==='todo';document.getElementById('ob-fy').style.display=t?'':'none';document.getElementById('ob-fml').style.display=t?'flex':'none';
 }
 function obEvid(){return OBL_CFG&&OBL_CFG.evidencia?OBL.filter(function(o){return o.se===OBL_CFG.evidencia;}):[];}
 function obChip(i,txt){
@@ -2542,24 +2577,52 @@ function obChip(i,txt){
   return '<button class="ob-ch '+(h?'ok':c)+'" data-obg="'+escHtml(i.l+'|'+obDia(i))+'" data-ir="1" title="'+escHtml(fmtDate(i.d)+' · '+i.t+' · '+i.st)+'"><b>'+escHtml(txt)+'</b> '+(h?'✓':escHtml(i.st)+' · '+fmtDate(i.d))+'</button>';
 }
 function obPer(p){var a=p.split('-');return !a[1]?p:a[1].charAt(0)==='Q'?a[1]+' '+a[0]:a[1]+'/'+a[0];}
-function obGrupos(){
-  var ser=OBL_CFG.series||{},ev=obEvid(),fila=function(t,s,h){return '<div class="ob-fi"><div><b>'+t+'</b>'+(s?'<div class="ob-s">'+s+'</div>':'')+'</div><div class="ob-chs">'+h+'</div></div>';};
-  var per=Object.keys(ser).map(function(k){
-    var a=OBL.filter(function(o){return o.se===k;}).sort(function(x,y){return x.p<y.p?-1:1;});if(!a.length)return '';
-    var ab=a.filter(function(o){return o.st!=='hecho';}),he=a.filter(function(o){return o.st==='hecho';}).slice(-2);
-    var ve=he.concat(ab.slice(0,3)).sort(function(x,y){return x.p<y.p?-1:1;}),mas=ab.length-Math.min(3,ab.length);
-    return fila(escHtml(ser[k].n),escHtml(ser[k].f),ve.map(function(o){return obChip(o,obPer(o.p));}).join('')+(mas?'<span class="ob-s">y '+mas+' más</span>':''));
-  }).join('');
-  var evi=OBL.filter(function(o){return o.g==='evidencia';}).map(function(i){
-    return fila(escHtml(i.t),i.ev?'<b>Qué demostrar:</b> '+escHtml(i.ev):'',obChip(i,'Entrega')+ev.map(function(o){return obChip(o,'Evidencia '+o.p);}).join(''));
-  }).join('');
-  var un=OBL.filter(function(o){return o.g==='unica';}),ua=un.filter(function(o){return o.st!=='hecho';}),uh=un.filter(function(o){return o.st==='hecho';});
-  var uf=function(i){return fila(escHtml(i.t),'',obChip(i,i.sg?'Sugerida':'Vence'));};
-  var bl=function(t,s,h){return '<details class="ob-gr" open><summary>'+t+'</summary><div class="ob-x">'+s+'</div>'+(h||'<div class="empty">Nada en este grupo</div>')+'</details>';};
-  document.getElementById('ob-grupos').innerHTML='<div class="cardh"><div class="cardht">Por tipo de obligación</div></div>'
-    +bl('Periódicas','Se repiten. Cumplir un período no cierra el siguiente: al marcar el último como hecho, se crea solo el que sigue.',per)
-    +bl('Se entrega una vez, pero se demuestra cada año','Aunque la entrega esté hecha, hay que acreditar la implementación en cada informe anual. La evidencia de un año figura cumplida cuando ese informe se marca como hecho.',evi)
-    +bl('Única vez','Se cumplen y se cierran.',ua.map(uf).join('')+(uh.length?'<div class="ob-x" style="margin-top:10px;font-weight:600">Cerradas</div>'+uh.map(uf).join(''):''));
+// Lista principal: una línea por obligación; el detalle se abre al tocarla
+var OBL_AB={},OBL_AG='mes';try{OBL_AG=localStorage.getItem('hub_obl_ag')||'mes';}catch(e){}
+function obAgrupar(k){OBL_AG=k;try{localStorage.setItem('hub_obl_ag',k);}catch(e){}renderObl();}
+function obTit(i){return i.t.replace(/\s*\((fecha (sugerida|estimada)|a partir de esta fecha)\)/gi,'');}
+function obCorta(s,anio){var d=new Date(s+'T12:00:00');return d.getDate()+' '+d.toLocaleDateString('es-AR',{month:'short'}).replace('.','').slice(0,3)+(anio?' '+s.slice(0,4):'');}
+function obPill(i){var v=obVencida(i);return '<span class="badge '+(v?'bdr':i.st==='hecho'?'bdgr':i.st==='verificar'?'bda':i.st==='en curso'?'bdb':'bdg')+'">'+(v?'vencida':escHtml(i.st))+'</span>';}
+function obCuerpo(i){
+  var ot=i.g==='evidencia'?obEvid():i.se?OBL.filter(function(o){return o.se===i.se&&o.id!==i.id;}):[];
+  ot=ot.slice().sort(function(a,b){return a.d<b.d?-1:1;});
+  if(i.se)ot=ot.filter(function(o){return o.d<i.d;}).slice(-1).concat(ot.filter(function(o){return o.d>i.d;}).slice(0,3));
+  return '<div class="ob-lb2"><div class="ob-ed">'+obSel(i,'st')+obSel(i,'r')+'</div>'
+    +'<div class="ob-mx" style="margin-top:0">'+(i.sg?'Fecha sugerida: '+fmtDate(i.d):'Vence: '+fmtDate(i.d))+'</div>'+obMax(i).h
+    +(i.x?'<p>'+escHtml(i.x)+'</p>':'')+(i.ev?'<p><b>Qué demostrar cada año:</b> '+escHtml(i.ev)+'</p>':'')
+    +(ot.length?'<div class="ob-chs"><span class="ob-s">'+(i.g==='evidencia'?'Evidencia en el informe anual:':'Otros períodos:')+'</span>'+ot.map(function(o){return obChip(o,obPer(o.p));}).join('')+'</div>':'')
+    +'<div class="ob-s">'+escHtml((obAreas()[i.l]||'')+' · '+i.s)+'</div></div>';
+}
+function obFila(i,pre,o){
+  o=o||{};var k=(pre||'l')+i.id,ab=!!OBL_AB[k],mx=i.sg?obMax(i).f:'';
+  var nota=o.nota||(i.sg?'sugerida · máx. '+(mx?obCorta(mx,mx.slice(0,4)!==i.d.slice(0,4)):'a definir'):'');
+  return '<div class="ob-l'+(ab?' ab':'')+(i.st==='hecho'&&!o.nota?' ok':'')+'"><button class="ob-lh" data-obf="'+escHtml(k)+'" aria-expanded="'+ab+'"><span class="f'+(obVencida(i)?' v':'')+'">'+obCorta(i.d,o.anio)+'</span><span class="t">'+escHtml(o.t||obTit(i))+(nota?'<small>'+escHtml(nota)+'</small>':'')+'</span>'+obPill(i)+'<i aria-hidden="true">›</i></button>'+(ab?obCuerpo(i):'')+'</div>';
+}
+function obLista(){
+  var R=obRango(),en=function(i){return obEnPer(i,R);},gs=[],add=function(k,t,h,n,c){if(h)gs.push({k:k,t:t,h:h,n:n,c:c});},ar=obAreas();
+  var todos=OBL.filter(function(i){return en(i)&&(OBL_PER!=='todo'||!i.m||obVencida(i));}),ab=todos.filter(function(i){return i.st!=='hecho';}),he=todos.filter(function(i){return i.st==='hecho';});
+  var filas=function(a,o){return a.map(function(i){return obFila(i,'l',o);}).join('');};
+  if(OBL_AG==='tipo'){
+    var un=ab.filter(function(i){return i.g==='unica';}),ser=OBL_CFG.series||{},ev=obEvid().filter(en),np=0;
+    var per=Object.keys(ser).map(function(k){
+      var a=OBL.filter(function(i){return i.se===k&&i.st!=='hecho'&&en(i);});if(!a.length)return '';np++;
+      return obFila(a[0],'l',{t:ser[k].n,anio:1,nota:ser[k].f+' · '+obPer(a[0].p)+(a.length>1?' y '+(a.length-1)+' más':'')});
+    }).join('');
+    var evi=OBL.filter(function(i){return i.g==='evidencia'&&(ev.length||(en(i)&&i.st!=='hecho'));});
+    add('u','Única vez',filas(un,{anio:1}),un.length);add('p','Periódicas',per,np);
+    add('e','Se entregan una vez y se demuestran cada año',evi.map(function(i){return obFila(i,'l',{anio:1,nota:ev.length?'evidencia: '+obCorta(ev[0].d,1):''});}).join(''),evi.length);
+  }else if(OBL_AG==='area'){
+    Object.keys(ar).forEach(function(l){var a=ab.filter(function(i){return i.l===l;});add(l,ar[l],filas(a,{anio:1}),a.length);});
+  }else{
+    var v=ab.filter(obVencida),ms={};add('v','Vencidas sin cerrar',filas(v,{anio:1}),v.length,'v');
+    ab.filter(function(i){return !obVencida(i);}).forEach(function(i){var k=i.d.slice(0,7);(ms[k]=ms[k]||[]).push(i);});
+    Object.keys(ms).sort().forEach(function(k){var l=new Date(k+'-01T12:00:00').toLocaleDateString('es-AR',{month:'long',year:'numeric'});add(k,l.charAt(0).toUpperCase()+l.slice(1),filas(ms[k]),ms[k].length);});
+  }
+  var h=gs.map(function(g){return '<div class="ob-gt'+(g.c?' '+g.c:'')+'">'+escHtml(g.t)+' <span>'+g.n+'</span></div>'+g.h;}).join('')||'<div class="empty">Nada abierto en el período</div>';
+  if(he.length)h+='<button class="ob-gt ob-gh" data-obf="hechas" aria-expanded="'+!!OBL_AB.hechas+'">'+(OBL_AB.hechas?'Ocultar':'Ver')+' las ya cumplidas <span>'+he.length+'</span></button>'+(OBL_AB.hechas?filas(he,{anio:1}):'');
+  document.getElementById('ob-lista').innerHTML=h;
+  document.getElementById('ob-ltit').textContent='Qué hay que cumplir · '+obPerNom();
+  document.getElementById('ob-ag').innerHTML=[['mes','Por mes'],['tipo','Por tipo'],['area','Por área']].map(function(a){return '<button class="'+(OBL_AG===a[0]?'on':'')+'" aria-pressed="'+(OBL_AG===a[0])+'" onclick="obAgrupar(\''+a[0]+'\')">'+a[1]+'</button>';}).join('');
 }
 // Fecha de un período según la regla de la serie (las reglas vienen de SharePoint): días desde el cierre del período o desde una fecha base
 function obFechaRegla(r,p){
@@ -2590,42 +2653,30 @@ function obSel(i,campo){
     +ops.map(function(o){return '<option value="'+escHtml(o)+'"'+(o===v?' selected':'')+'>'+escHtml(o)+'</option>';}).join('')
     +(campo==='r'&&obEdita()?'<option value="__otro">Otro…</option>':'')+'</select>';
 }
-function obItem(i){
-  var c=obCls(i);
-  return '<div class="ob-it"><div><b style="font-size:13px'+(c==='al'?';color:var(--rd-tx)':'')+'">'+escHtml(i.t)+'</b>'+(i.sg?' <span class="badge bdb">fecha sugerida</span>':'')+(obVencida(i)?' <span class="badge bdr">vencida</span>':'')
-    +(i.x?'<div class="ob-x">'+escHtml(i.x)+'</div>':'')+(i.ev?'<div class="ob-x"><b>Se demuestra cada año.</b> '+escHtml(i.ev)+'</div>':'')+'<div class="ob-s">'+(i.sg?'Sugerida: ':'')+fmtDate(i.d)+' · '+escHtml(i.s)+'</div>'+obMax(i).h+'</div><div class="ob-ed">'+obSel(i,'st')+obSel(i,'r')+'</div></div>';
-}
 function renderObl(){
   if(!document.getElementById('page-obl')||!OBL_CFG||!obPuede())return;
+  obBarra();
   var ar=obAreas(),up=obProximas(),ve=obVencidas(),n=up[0];
   var fijar=function(id,html){var s=document.getElementById(id),v=s.value;s.innerHTML=html;s.value=v;if(s.selectedIndex<0)s.value='';};
   fijar('ob-fa','<option value="">Todas las áreas</option>'+Object.keys(ar).map(function(k){return '<option value="'+escHtml(k)+'">'+escHtml(ar[k])+'</option>';}).join(''));
   var ys={};OBL.forEach(function(i){ys[i.d.slice(0,4)]=1;});
   fijar('ob-fy','<option value="">Todos los años</option>'+Object.keys(ys).sort().map(function(y){return '<option>'+escHtml(y)+'</option>';}).join(''));
   fijar('ob-fr','<option value="">Todos los responsables</option>'+obResps().map(function(r){return '<option value="'+escHtml(r)+'">'+escHtml(r)+'</option>';}).join(''));
-  var h='<div class="card" style="margin:0;height:100%;border-left:4px solid '+(ve.length?'var(--rd)':'var(--bl)')+'"><div class="cardht">Próximo vencimiento</div>';
-  if(n){var dd=daysTo(n.d),mm=up.filter(function(i){return i.d===n.d;}).length-1;
-    h+='<div style="font-size:40px;font-weight:700;line-height:1.1;margin:8px 0 6px">'+(dd===0?'Hoy':dd+(dd===1?' día':' días'))+'</div><div style="font-size:14px;font-weight:600">'+escHtml(n.t)+(mm?' y '+mm+' más':'')+'</div><div class="ob-s">'+fmtDate(n.d)+' · '+escHtml(n.s)+'</div>';
-  }else h+='<div style="margin-top:8px">No quedan vencimientos abiertos.</div>';
-  h+='<div style="font-size:13px;font-weight:600;margin-top:12px;color:'+(ve.length?'var(--rd-tx)':'var(--gr-tx)')+'">'+(ve.length?ve.length+(ve.length===1?' obligación vencida':' obligaciones vencidas')+' sin cerrar':'Nada vencido sin cerrar')+'</div></div>';
-  document.getElementById('ob-prox').innerHTML=h;
-  document.getElementById('ob-seis').innerHTML='<div class="card" style="margin:0;height:100%"><div class="cardht" style="margin-bottom:6px">Próximos 6</div>'+(up.slice(0,6).map(function(i){return '<div style="display:flex;gap:12px;padding:6px 0;border-top:1px solid var(--brd);font-size:13px"><span style="color:'+(obCls(i)==='al'?'var(--rd-tx)':'var(--tx3)')+';white-space:nowrap;min-width:88px">'+fmtDate(i.d)+'</span><span>'+escHtml(i.t)+'</span></div>';}).join('')||'<div class="empty">Sin vencimientos</div>')+'</div>';
+  var R0=obRango(),pe=OBL.filter(function(i){return obEnPer(i,R0)&&(OBL_PER!=='todo'||!i.m||obVencida(i));}),nh=pe.filter(function(i){return i.st==='hecho';}).length,dd=n?daysTo(n.d):0;
+  var kp=function(c,g,t,s){return '<div class="card '+c+'"><b>'+g+'</b><div><div>'+t+'</div><div class="ob-s">'+s+'</div></div></div>';};
+  document.getElementById('ob-prox').innerHTML=(n?kp('',dd===0?'Hoy':dd+(dd===1?' día':' días'),escHtml(obTit(n)),'próximo vencimiento · '+fmtDate(n.d)):kp('','—','Sin vencimientos abiertos',''))
+    +kp(ve.length?'v':'',ve.length,ve.length===1?'vencida sin cerrar':'vencidas sin cerrar',ve.slice(0,2).map(function(i){return escHtml(obTit(i));}).join(' · ')+(ve.length>2?' y '+(ve.length-2)+' más':''))
+    +kp('',pe.length-nh,pe.length-nh===1?'abierta en el período':'abiertas en el período',nh+(nh===1?' cumplida':' cumplidas')+' · '+escHtml(obPerNom()));
   obLinea();
-  var p90=OBL.filter(function(i){if(i.m||i.st==='hecho')return false;return daysTo(i.d)<=90;}),g={},orden=[];
-  p90.forEach(function(i){var k=obVencida(i)?'v':i.d.slice(0,7);if(!g[k]){g[k]=[];orden.push(k);}g[k].push(i);});
-  document.getElementById('ob-90').innerHTML='<div class="cardh"><div class="cardht">Próximos 90 días y vencidas sin cerrar ('+p90.length+')</div></div>'+(orden.map(function(k){
-    var lab=k==='v'?'Vencidas sin cerrar':new Date(k+'-01T12:00:00').toLocaleDateString('es-AR',{month:'long',year:'numeric'});
-    return '<div style="margin-top:12px;font-weight:700;font-size:13px;margin-bottom:6px;color:'+(k==='v'?'var(--rd-tx)':'var(--bl)')+'">'+lab.charAt(0).toUpperCase()+lab.slice(1)+'</div>'+g[k].map(obItem).join('');
-  }).join('')||'<div class="empty">Nada en los próximos 90 días</div>');
-  obGrupos();obTabla();
+  obLista();obTabla();
   var li=function(e){return '<div style="padding:8px 0;border-top:1px solid var(--brd);font-size:13px"><b>'+escHtml(e.t)+'</b><div class="ob-x">'+escHtml(e.x)+'</div><div class="ob-s">'+escHtml(e.s)+'</div></div>';};
-  document.getElementById('ob-sinfecha').innerHTML='<div class="cardh"><div class="cardht">Sin fecha fija</div></div><div class="ob-g2" style="margin:0"><div><div class="ob-x" style="font-weight:600;margin-bottom:6px">Ritmo</div>'+(OBL_CFG.ritmo||[]).map(li).join('')+'</div><div><div class="ob-x" style="font-weight:600;margin-bottom:6px">Disparadores</div>'+(OBL_CFG.disparadores||[]).map(li).join('')+'</div></div>';
-  document.getElementById('ob-sup').innerHTML='<div class="cardh"><div class="cardht">Supuestos</div></div><ul style="padding-left:18px;font-size:13px;color:var(--tx2)">'+(OBL_CFG.supuestos||[]).map(function(s){return '<li style="margin-bottom:6px">'+escHtml(s)+'</li>';}).join('')+'</ul>';
+  document.getElementById('ob-sinfecha').innerHTML='<div class="ob-g2" style="margin:10px 0 0"><div><div class="ob-x" style="font-weight:600;margin-bottom:6px">Ritmo</div>'+(OBL_CFG.ritmo||[]).map(li).join('')+'</div><div><div class="ob-x" style="font-weight:600;margin-bottom:6px">Disparadores</div>'+(OBL_CFG.disparadores||[]).map(li).join('')+'</div></div>';
+  document.getElementById('ob-sup').innerHTML='<ul style="margin-top:10px;padding-left:18px;font-size:13px;color:var(--tx2)">'+(OBL_CFG.supuestos||[]).map(function(s){return '<li style="margin-bottom:6px">'+escHtml(s)+'</li>';}).join('')+'</ul>';
 }
-function obDia(i){return i.d<OBL_CFG.desde?OBL_CFG.desde:i.d;}
+function obDia(i){var r=obRango();return i.d<r.a&&obEnPer(i,r)?r.a:i.d;}
 function obLinea(){
   var P=function(s){var a=s.split('-').map(Number);return new Date(a[0],a[1]-1,a[2]);};
-  var S=P(OBL_CFG.desde),E=P(OBL_CFG.hasta),U=OBL.length?P(OBL[OBL.length-1].d):E;if(U>=E)E=new Date(U.getFullYear(),U.getMonth()+1,1);var sp=E-S,ar=obAreas(),grid='',mh='';
+  var R=obRango(),S=P(R.a),E=P(R.b);E.setDate(E.getDate()+1);var sp=E-S,ar=obAreas(),grid='',mh='';
   for(var d=new Date(S),m=0;d<E;d=new Date(S.getFullYear(),S.getMonth()+(++m),1)){
     var y=d.getMonth()===0,x=(d-S)/sp*100;
     var ln='<i class="ob-g'+(y?' y':'')+'" style="left:'+x+'%"></i>';grid+=ln;
@@ -2633,7 +2684,7 @@ function obLinea(){
   }
   var now=(TODAY>=S&&TODAY<E)?'<i class="ob-now" style="left:'+((TODAY-S)/sp*100)+'%"></i>':'';
   document.getElementById('ob-tl').innerHTML='<div class="ob-row"><div></div><div class="ob-tr" style="min-height:38px">'+mh+'</div></div>'+Object.keys(ar).map(function(l){
-    var gs={};OBL.forEach(function(i){if(i.l===l){var k=obDia(i);(gs[k]=gs[k]||[]).push(i);}});
+    var gs={};OBL.forEach(function(i){if(i.l===l&&obEnPer(i,R)){var k=obDia(i);(gs[k]=gs[k]||[]).push(i);}});
     var lx=[],mr=0;
     var dots=Object.keys(gs).sort().map(function(k){
       var a=gs[k],x=Math.max(0,Math.min(100,(P(k)-S)/sp*100)),r=0;while(lx[r]!==undefined&&x-lx[r]<3.6)r++;lx[r]=x;mr=Math.max(mr,r);
@@ -2645,16 +2696,16 @@ function obLinea(){
   }).join('');
   var det=document.getElementById('ob-det');if(!OBL_SEL){det.innerHTML='';return;}
   var q=OBL_SEL.split('|'),sel=OBL.filter(function(i){return i.l===q[0]&&obDia(i)===q[1];});
-  det.innerHTML='<div style="margin-top:12px;background:var(--surf2);border-radius:10px;padding:12px 16px"><div style="font-weight:700;font-size:14px;margin-bottom:8px">'+escHtml(ar[q[0]]||'')+' · '+fmtDate(q[1])+'</div>'+sel.map(obItem).join('')+'</div>';
+  det.innerHTML='<div style="margin-top:12px;background:var(--surf2);border-radius:10px;padding:12px 16px"><div style="font-weight:700;font-size:14px;margin-bottom:8px">'+escHtml(ar[q[0]]||'')+' · '+(sel.some(function(i){return i.d<q[1];})?'hasta el ':'')+fmtDate(q[1])+'</div>'+sel.map(function(i){return obFila(i,'d',{anio:1});}).join('')+'</div>';
 }
 function obFiltradas(){
-  var v=function(id){return document.getElementById(id).value;},q=v('ob-q').trim().toLowerCase(),a=v('ob-fa'),y=v('ob-fy'),e=v('ob-fe'),r=v('ob-fr'),m=document.getElementById('ob-fm').checked,g=v('ob-fg'),ar=obAreas();
-  return OBL.filter(function(i){return (m||!i.m)&&(!g||i.g===g)&&(!a||i.l===a)&&(!y||i.d.slice(0,4)===y)&&(!e||(e==='abierto'?i.st!=='hecho':e==='vencido'?obVencida(i):i.st===e))&&(!r||i.r===r)&&(!q||(i.t+' '+i.x+' '+i.s+' '+i.r+' '+i.mt+' '+i.ev+' '+ar[i.l]).toLowerCase().indexOf(q)>=0);});
+  var v=function(id){return document.getElementById(id).value;},q=v('ob-q').trim().toLowerCase(),a=v('ob-fa'),y=v('ob-fy'),e=v('ob-fe'),r=v('ob-fr'),m=document.getElementById('ob-fm').checked,g=v('ob-fg'),ar=obAreas(),t=OBL_PER==='todo',R=obRango();
+  return OBL.filter(function(i){return (t?(m||!i.m)&&(!y||i.d.slice(0,4)===y):obEnPer(i,R))&&(!g||i.g===g)&&(!a||i.l===a)&&(!e||(e==='abierto'?i.st!=='hecho':e==='vencido'?obVencida(i):i.st===e))&&(!r||i.r===r)&&(!q||(i.t+' '+i.x+' '+i.s+' '+i.r+' '+i.mt+' '+i.ev+' '+ar[i.l]).toLowerCase().indexOf(q)>=0);});
 }
 function obMaxCelda(i){var f=obMax(i).f;return '<b style="white-space:nowrap">'+(f?fmtDate(f):i.sg?'falta definir':'sin fecha fija')+'</b>'+(i.mt?'<div class="ob-s">'+escHtml(i.mt)+'</div>':'');}
 function obTabla(){
   if(!OBL_CFG)return;var f=obFiltradas(),ar=obAreas();
-  document.getElementById('ob-cnt').textContent=f.length+(f.length===1?' obligación':' obligaciones');
+  document.getElementById('ob-cnt').textContent=f.length+(f.length===1?' obligación':' obligaciones')+(OBL_PER==='todo'?'':' · '+obPerNom());
   document.getElementById('ob-tabla').innerHTML='<thead><tr><th>Fecha</th><th>Máximo legal</th><th>Área</th><th>Obligación</th><th>Fuente</th><th>Estado</th><th>Responsable</th></tr></thead><tbody>'+(f.map(function(i){
     return '<tr class="'+obCls(i)+'"><td style="white-space:nowrap;font-weight:600">'+fmtDate(i.d)+(i.sg?'<div class="ob-s">sugerida</div>':'')+'</td><td style="min-width:150px">'+obMaxCelda(i)+'</td><td>'+escHtml(ar[i.l]||i.l)+'</td><td style="min-width:260px"><b>'+escHtml(i.t)+'</b>'+(i.x?'<div class="ob-x">'+escHtml(i.x)+'</div>':'')+'</td><td class="ob-s">'+escHtml(i.s)+'</td><td>'+obSel(i,'st')+'</td><td>'+obSel(i,'r')+'</td></tr>';
   }).join('')||'<tr><td colspan="7" class="empty">Sin resultados</td></tr>')+'</tbody>';
@@ -2681,7 +2732,9 @@ async function obCrearSiguiente(i){
   }catch(e){showToast('Se guardó, pero no se pudo crear el período siguiente: '+e.message,true);}
 }
 document.addEventListener('change',function(e){var d=e.target&&e.target.dataset;if(d&&d.ob)obGuardar(d.ob,d.campo,e.target.value);});
-document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('[data-obg]');if(!b)return;var ir=b.dataset.ir;OBL_SEL=OBL_SEL===b.dataset.obg&&!ir?'':b.dataset.obg;obLinea();if(ir)document.getElementById('ob-det').scrollIntoView({block:'center',behavior:'smooth'});});
+document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('[data-obg]');if(!b)return;var ir=b.dataset.ir;OBL_SEL=OBL_SEL===b.dataset.obg&&!ir?'':b.dataset.obg;var q=OBL_SEL.split('|'),u=OBL_SEL?OBL.filter(function(i){return i.l===q[0]&&obDia(i)===q[1];}):[];if(u.length===1)OBL_AB['d'+u[0].id]=1;obLinea();if(ir)document.getElementById('ob-det').scrollIntoView({block:'center',behavior:'smooth'});});
+
+document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('[data-obf]');if(!b)return;var k=b.dataset.obf;OBL_AB[k]=!OBL_AB[k];if(k.charAt(0)==='d')obLinea();else obLista();var f=document.querySelector('[data-obf="'+k+'"]');if(f)f.focus({preventScroll:true});});
 
 // ─── PROYECTOS (tickets grandes con pipeline de hitos) ─────────────────────
 var TK_VISTA='todos'; // 'todos' o 'proy' = solo tickets complejos
