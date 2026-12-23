@@ -440,6 +440,7 @@ body.es-admin .solo-admin{display:block!important}
           </div>
         </div>
         <!-- Tablero high level: fechas clave de los próximos 7 días + semáforo por área (el detalle está en cada solapa) -->
+        <div id="dash-midia"></div>
         <div id="dash-avisos"></div>
         <div class="dash-grid">
           <div id="dash-semana"></div>
@@ -1541,7 +1542,7 @@ async function refrescarTicketsSolo(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261222-7';
+var HUB_BUILD='20261223-1';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -1749,7 +1750,7 @@ async function initApp(account){
   // Si el Hub se abrió desde el aviso de los lunes (?revision=1), arranca la revisión semanal
   var abrirRevision=false;try{abrirRevision=sessionStorage.getItem('hubRevision')==='1';sessionStorage.removeItem('hubRevision');}catch(e){}
   if(abrirRevision&&document.getElementById('btn-repaso').style.display!=='none'){goTo('dashboard',document.getElementById('nav-dashboard'));setTimeout(function(){abrirRepaso('semanal');},800);}
-  else setTimeout(mostrarPopupPendientes, 1200);
+  else setTimeout(popupInicio, 1200);
   if(currentUser.mlaOnly){
     goTo('mla', document.getElementById('nav-mla'));
     // Hide new MLA button for readonly
@@ -1881,7 +1882,7 @@ async function syncAll(){
     if(results[11].status==='fulfilled')tickets=results[11].value.map(mapTicket);
     if(results[12].status==='fulfilled')obTomar(results[12].value);
     docs.forEach(function(d){var m=d.code.match(/-(\d{4})$/);if(m){var n=parseInt(m[1]);if(n>docSeq)docSeq=n;}});
-    renderAll();cargarMailsPend();cargarResumenesPIA();cargarPedidosPunteo();
+    renderAll();cargarMailsPend();cargarMiDia();cargarResumenesPIA();cargarPedidosPunteo();
     var fallas=results.filter(function(r){return r.status==='rejected';});
     if(fallas.length){fallas.forEach(function(r){console.error('syncAll:',r.reason);});showToast('No se pudieron leer '+fallas.length+' lista(s): '+fallas.map(function(r){return String(r.reason&&r.reason.message||r.reason).split(':')[0];}).join(', '),true);}
     else showToast('Datos actualizados');
@@ -5737,7 +5738,7 @@ function cerrarPopupPendientes(){
   document.getElementById('popup-pendientes').style.display='none';
 }
 
-function mostrarPopupPendientes(){
+function vencidosMios(){
   // Solo aparece si hay algo VENCIDO o que VENCE HOY (Edu, 2026-12-17: el popup con todo lo pendiente molestaba)
   var ini=currentUser.ini;
   var temasH=vTemas().filter(function(t){var d=daysTo(t.dead);return t.estado!=='Cerrado'&&(t.resp===ini||(t.bloqueado&&t.bloqQuien===ini))&&d!==null&&d<=0;})
@@ -5745,6 +5746,10 @@ function mostrarPopupPendientes(){
   var fTk=function(t){return t.venc||t.deadline;};
   var tksH=tickets.filter(function(t){var d=fTk(t)?daysTo(fTk(t)):null;return t.resp===ini&&t.estado!=='Resuelto'&&!t.esperaDesde&&d!==null&&d<=0;})
     .sort(function(a,b){return fTk(a)<fTk(b)?-1:1;});
+  return {temas:temasH,tks:tksH};
+}
+function mostrarPopupPendientes(){
+  var v=vencidosMios(),temasH=v.temas,tksH=v.tks,fTk=function(t){return t.venc||t.deadline;};
   if(!temasH.length&&!tksH.length)return;
   var hora=new Date().getHours();
   document.getElementById('popup-greeting').textContent=(hora<12?'Buenos días':hora<19?'Buenas tardes':'Buenas noches')+', '+currentUser.name.split(' ')[0]+' 👋';
@@ -8217,6 +8222,89 @@ async function mailATicket(id){
     [90,180,300].forEach(function(s){setTimeout(async function(){await cargarMailsPend();try{tickets=(await getListItems(LIST_TICKETS)).map(mapTicket);renderTickets();}catch(e){}},s*1000);});}
   catch(e){showToast('No se pudo pasar a ticket: '+e.message,true);}
 }
+// ─── MI DÍA: tareas personales de Microsoft To Do ───────────────────────────
+// El flujo "Mi dia" copia las tareas cada 5 min a la lista privada Mi_Dia (solo su dueño tiene acceso). Nadie más las ve en el Hub.
+// "Hecha" deja un pedido en esa lista y el flujo la completa en To Do.
+const LIST_MIDIA='Mi_Dia';
+var MD=null, MD_CARGA=null, MD_ABIERTO={};
+function mdDia(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+// To Do manda UTC sin la Z; si viene a las 00:00 exactas es una fecha sola, sin hora
+function mdDe(s){if(!s)return '';s=String(s);if(/^\d{4}-\d\d-\d\dT00:00:00(\.0+)?$/.test(s))return s.slice(0,10);var d=new Date(/Z|[+-]\d\d:\d\d$/.test(s)?s:s+'Z');return isNaN(d)?'':mdDia(d);}
+function mdArmar(items){
+  var foto=null,acc=[];
+  items.forEach(function(i){var f=i.fields||{};if(f.Tipo==='foto')foto=f;else if(f.Tipo==='accion')acc.push({id:i.id,st:f.Estado,a:f.Accion,t:f.TareaId,f:f.Fecha||''});});
+  if(!foto||!foto.Datos)return null;
+  var sync=foto.Fecha||'',ts=[];
+  JSON.parse(foto.Datos).forEach(function(l){(l.t||[]).forEach(function(x){
+    ts.push({id:x.i,l:l.l,n:l.k==='defaultList'?'':(l.n||''),t:x.t||'(sin título)',c:mdDe(x.c),d:mdDe(x.d),f:x.s==='completed'?(mdDe(x.f)||mdDe(x.c)):'',ok:x.s==='completed',imp:x.m==='high'});});});
+  acc.sort(function(a,b){return a.f<b.f?-1:1;}).forEach(function(a){
+    var t=ts.filter(function(x){return x.id===a.t;})[0];if(!t)return;
+    if(a.st==='error'){t.err=true;return;}
+    if(a.st==='pendiente'||a.f>sync){t.ok=a.a==='completed';t.f=t.ok?mdDia(new Date()):'';t.err=false;}
+  });
+  return {sync:sync,ts:ts,acc:acc};
+}
+function cargarMiDia(){
+  if(!esEduReal()){MD=null;renderMiDia();return Promise.resolve();}
+  if(!MD_CARGA)MD_CARGA=getListItems(LIST_MIDIA).then(function(r){MD=mdArmar(r);}).catch(function(e){console.warn('Mi día:',e.message);MD=null;}).then(function(){MD_CARGA=null;renderMiDia();});
+  return MD_CARGA;
+}
+setInterval(function(){if(document.visibilityState==='visible'&&MD)cargarMiDia();},300000);
+function mdGrupos(){
+  var hoy=mdDia(new Date()),g={antes:[],hoy:[],luego:[],viejas:[],hechas:[],previas:[]};
+  MD.ts.forEach(function(t){
+    if(t.ok){(t.f===hoy?g.hechas:g.previas).push(t);return;}
+    t.dias=t.c?Math.round((new Date(hoy+'T12:00:00')-new Date(t.c+'T12:00:00'))/864e5):0;
+    if(t.d&&t.d>hoy)g.luego.push(t);
+    else if(t.d&&t.d<=hoy)(t.d<hoy?g.antes:g.hoy).push(t);
+    else if(t.dias<=0)g.hoy.push(t);
+    else (t.dias>14?g.viejas:g.antes).push(t);
+  });
+  var ord=function(a,b){return (b.imp?1:0)-(a.imp?1:0)||(a.c<b.c?-1:a.c>b.c?1:0);};
+  g.antes.sort(ord);g.hoy.sort(ord);g.viejas.sort(ord);
+  g.luego.sort(function(a,b){return a.d<b.d?-1:1;});g.previas.sort(function(a,b){return a.f<b.f?1:-1;});
+  return g;
+}
+function mdFila(t){
+  var hoy=mdDia(new Date()),der=t.ok?'':t.d&&t.d<hoy?'venció el '+fechaCorta(t.d):t.d&&t.d>hoy?'para el '+fechaCorta(t.d):t.dias===1?'de ayer':t.dias>1?'hace '+t.dias+' días':'';
+  return '<div style="display:flex;gap:10px;align-items:center;padding:6px 4px;border-bottom:1px solid var(--brd);font-size:13px">'
+    +'<button data-id="'+escHtml(t.id)+'" onclick="mdMarcar(this.dataset.id)" title="'+(t.ok?'Volver a dejarla pendiente':'Marcar como hecha (también en To Do)')+'" aria-label="'+(t.ok?'Reabrir':'Marcar como hecha')+'" style="width:20px;height:20px;flex:none;border-radius:50%;border:2px solid '+(t.ok?'var(--gr-tx)':'var(--brd2)')+';background:'+(t.ok?'var(--gr-tx)':'transparent')+';color:#fff;font-size:11px;line-height:1;cursor:pointer;padding:0">'+(t.ok?'✓':'')+'</button>'
+    +'<span style="flex:1;min-width:0;overflow-wrap:anywhere'+(t.ok?';color:var(--tx3);text-decoration:line-through':'')+'">'+(t.imp&&!t.ok?'<span title="Importante">⭐ </span>':'')+escHtml(t.t)+(t.n?' <span style="font-size:11px;color:var(--tx3)">· '+escHtml(t.n)+'</span>':'')+(t.err?' <span style="font-size:11px;color:var(--rd-tx)">⚠️ no se pudo actualizar en To Do</span>':'')+'</span>'
+    +(der?'<span style="font-size:11px;white-space:nowrap;'+(t.dias>3||(t.d&&t.d<hoy)?'color:var(--rd-tx);font-weight:600':'color:var(--tx3)')+'">'+der+'</span>':'')+'</div>';
+}
+function mdGrupo(tit,l){return l.length?'<div style="font-size:12px;font-weight:700;color:var(--tx2);margin:10px 0 2px">'+tit+' ('+l.length+')</div>'+l.map(mdFila).join(''):'';}
+function mdPlegado(k,tit,html){return '<details data-k="'+k+'"'+(MD_ABIERTO[k]?' open':'')+' ontoggle="MD_ABIERTO[this.dataset.k]=this.open" style="margin-top:8px"><summary style="font-size:12px;color:var(--bl);cursor:pointer">'+tit+'</summary>'+html+'</details>';}
+function renderMiDia(){
+  var el=document.getElementById('dash-midia');if(!el)return;
+  if(!MD||!esEduReal()){el.innerHTML='';return;}
+  var g=mdGrupos(),n=g.antes.length+g.hoy.length,v=vencidosMios(),nv=v.temas.length+v.tks.length,viejo=Date.now()-new Date(MD.sync)>30*6e4,dia='';
+  var hist=g.previas.map(function(t){var c=t.f!==dia?'<div style="font-size:11px;font-weight:700;color:var(--tx3);margin-top:8px">'+escHtml(new Date(t.f+'T12:00:00').toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'}))+'</div>':'';dia=t.f;return c+mdFila(t);}).join('');
+  el.innerHTML='<div class="card" style="margin-bottom:14px;border-left:4px solid var(--bl);padding:12px 16px">'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div style="font-weight:600;font-size:15px">📝 Mi día <span style="font-weight:400;font-size:13px;color:var(--tx2)">· '+(n?n+(n===1?' pendiente':' pendientes'):'nada pendiente')+' · '+g.hechas.length+(g.hechas.length===1?' hecha hoy':' hechas hoy')+'</span></div>'
+    +'<span style="font-size:11px;color:'+(viejo?'var(--rd-tx)':'var(--tx3)')+'">'+(viejo?'⚠️ Sin actualizar desde el '+fmtDateTime(MD.sync):'🔒 Solo lo ves vos · '+fmtDateTime(MD.sync))+' · <a href="https://to-do.office.com/tasks/" target="_blank" rel="noopener" style="color:var(--bl);text-decoration:none;font-weight:600">Abrir To Do ↗</a></span></div>'
+    +mdGrupo('↩️ Quedaron de días anteriores',g.antes)+mdGrupo('Hoy',g.hoy)
+    +(g.hechas.length?mdPlegado('hechas','✅ Hechas hoy ('+g.hechas.length+')',g.hechas.map(mdFila).join('')):'')
+    +(g.luego.length?mdPlegado('luego','🗓️ Para más adelante ('+g.luego.length+')',g.luego.map(mdFila).join('')):'')
+    +(g.viejas.length?mdPlegado('viejas','🗄️ Con más de 14 días ('+g.viejas.length+')',g.viejas.map(mdFila).join('')):'')
+    +(g.previas.length?mdPlegado('previas','Lo que hiciste los días anteriores ('+g.previas.length+')',hist):'')
+    +(nv?'<div style="margin-top:10px;font-size:12px"><a href="#" onclick="mostrarPopupPendientes();return false" style="color:var(--rd-tx);font-weight:600;text-decoration:none">⚠️ '+nv+(nv===1?' ticket tuyo vencido o que vence hoy':' tickets tuyos vencidos o que vencen hoy')+' · Ver ›</a></div>':'')+'</div>';
+}
+async function mdMarcar(id){
+  if(!esEduReal()||!MD)return;
+  var t=MD.ts.filter(function(x){return x.id===id;})[0];if(!t||t.ocup)return;
+  var ok=!t.ok,ant={ok:t.ok,f:t.f,err:t.err};t.ocup=true;t.ok=ok;t.f=ok?mdDia(new Date()):'';t.err=false;renderMiDia();
+  var f={Title:t.t.slice(0,250),Tipo:'accion',Estado:'pendiente',Accion:ok?'completed':'notStarted',ListaId:t.l,TareaId:t.id,Fecha:new Date().toISOString()};
+  // Se reutiliza el renglón de un pedido viejo ya cumplido (o el de esta misma tarea) para que la lista no crezca
+  var lim=new Date(Date.now()-864e5).toISOString(),r=MD.acc.filter(function(a){return a.t===id;})[0]||MD.acc.filter(function(a){return a.st==='hecho'&&a.f<lim;})[0];
+  try{
+    if(r){await updateListItem(LIST_MIDIA,r.id,f);r.t=id;r.st='pendiente';r.a=f.Accion;r.f=f.Fecha;}
+    else{var c=await createListItem(LIST_MIDIA,f);MD.acc.push({id:c.id,st:'pendiente',a:f.Accion,t:id,f:f.Fecha});}
+    showToast(ok?'✓ Hecha · en unos minutos se completa en To Do':'↩️ Vuelve a pendiente');
+  }catch(e){t.ok=ant.ok;t.f=ant.f;t.err=ant.err;showToast('No se pudo marcar: '+e.message,true);}
+  t.ocup=false;renderMiDia();
+}
+// Al entrar: si está "Mi día" a la vista, no salta el cartel de tickets (queda como aviso dentro de la tarjeta)
+async function popupInicio(){if(esEduReal()){await cargarMiDia();if(MD)return;}mostrarPopupPendientes();}
 // ─── DWIGHT: el asistente IA del punteo y los follow-ups ────────────────────
 const DWIGHT_SVG='<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="dwc"><circle cx="60" cy="60" r="58"/></clipPath><pattern id="dwt" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#C9AE7E"/><rect width="2.5" height="2.5" fill="#5B4330"/><rect x="2.5" y="2.5" width="2.5" height="2.5" fill="#8C6B45"/></pattern></defs><circle cx="60" cy="60" r="60" fill="#7C3AED"/><circle cx="60" cy="60" r="58" fill="#EDE9FE"/><g clip-path="url(#dwc)"><g transform="translate(22.5 4) scale(.63)"><path d="M2 175c0-44 10-74 42-86l16-4 16 4c32 12 42 42 42 86z" fill="#6E5B47"/><path d="M50 85h20l-2 12h-16z" fill="#E6B48C"/><path d="M44 87l16 12 16-12 6 8-22 18-22-18z" fill="#C9962E"/><path d="M56 98h8l3.5 8-4.5 40h-6l-4.5-40z" fill="url(#dwt)"/><path d="M56 98h8l-1.4 5.5h-5.2z" fill="#5B4330"/><path d="M42 89l17 23-6 60-18-12-6-58z" fill="#62503D"/><path d="M78 89l-17 23 6 60 18-12 6-58z" fill="#62503D"/><circle cx="77" cy="110" r="4" fill="#A3164E"/><path d="M77 106.2c-1.2-2.8-3.4-3.7-4.8-3M77 106.2c1-3 3.4-3.9 4.8-3.2" stroke="#2F9E44" stroke-width="1.7" fill="none" stroke-linecap="round"/><path d="M8 150c10-12 40-22 92-22l6 14c-36 0-68 8-90 20z" fill="#57463A"/><path d="M112 146c-10-12-40-20-92-18l-4 14c38-2 66 4 90 18z" fill="#6E5B47"/><path d="M16 142c-2 4 0 9 5 9" stroke="#4A3B30" stroke-width="1.5" fill="none"/><path d="M98 128c4-2 9 1 9 6 0 4-3 6-7 6z" fill="#E6B48C"/><rect x="53" y="75" width="14" height="13" rx="5" fill="#E6B48C"/><ellipse cx="38.8" cy="56" rx="3.8" ry="6" fill="#DDA77F"/><ellipse cx="81.2" cy="56" rx="3.8" ry="6" fill="#DDA77F"/><path d="M41 48c0-16 8-25 19-25s19 9 19 25v10c0 15-8 24-19 24s-19-9-19-24z" fill="#EFC09A"/><path d="M38.4 55c-2.6-22 7-35 21.6-35s24.2 13 21.6 35l-2.8.6c-.6-6-2-10-3.8-12.4-5-1-9.6-4.6-15-9.4-5.4 4.8-10 8.4-15 9.4-1.8 2.4-3.2 6.4-3.8 12.4z" fill="#5C3A21"/><path d="M60 24.5c-4 6.5-10 11.5-19 14.5 1.6-9 7.6-17 19-17.6z" fill="#6B4528"/><path d="M60 24.5c4 6.5 10 11.5 19 14.5-1.6-9-7.6-17-19-17.6z" fill="#6B4528"/><path d="M60 21v8" stroke="#3F2716" stroke-width="1.3" stroke-linecap="round"/><path d="M45 47.5l11 3.6M75 47.5l-11 3.6" stroke="#4A2E1A" stroke-width="2.8" stroke-linecap="round"/><rect x="44" y="52" width="13.5" height="9.5" rx="3.6" fill="#fff" fill-opacity=".35" stroke="#8A8A8A" stroke-width="1.3"/><rect x="62.5" y="52" width="13.5" height="9.5" rx="3.6" fill="#fff" fill-opacity=".35" stroke="#8A8A8A" stroke-width="1.3"/><path d="M57.5 55.5h5M44 55l-5-1.2M76 55l5-1.2" stroke="#8A8A8A" stroke-width="1.3"/><ellipse cx="51" cy="57.3" rx="2" ry="1.3" fill="#2B2B2B"/><ellipse cx="69" cy="57.3" rx="2" ry="1.3" fill="#2B2B2B"/><path d="M47.5 55.4q3.5-1.6 7 0M65.5 55.4q3.5-1.6 7 0" stroke="#7A4E34" stroke-width="1.1" fill="none"/><path d="M60 59v7.5l-2.6 1.2" stroke="#C48A62" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M53.5 73.4c3.4.8 7 .6 11.8-1.6" stroke="#8A4B3A" stroke-width="1.9" fill="none" stroke-linecap="round"/><path d="M65.3 71.8l1.4-1" stroke="#8A4B3A" stroke-width="1.5" stroke-linecap="round"/></g></g></svg>';
 function dwightAv(px){px=px||18;return '<span title="Dwight, el asistente de Legal" style="display:inline-block;width:'+px+'px;height:'+px+'px;vertical-align:middle;margin-right:4px;line-height:0">'+DWIGHT_SVG.replace('<svg ','<svg width="'+px+'" height="'+px+'" ')+'</span>';}// ─── CORREOS DEL TEMA (hilo del mail + búsqueda a pedido) ──────────────────
@@ -8321,6 +8409,7 @@ function nuevosDesdeHTML(){
 // "Para ponerte al día": una fila de botones con contador; cada uno abre su detalle (Edu, 2026-12-17: el inicio era demasiado largo)
 var AVISOS_DET={}, AVISO_ABIERTO='';
 function renderAvisosLegal(){
+  renderMiDia();
   var el=document.getElementById('dash-avisos');if(!el)return;
   if(!currentUser||!(currentUser.perfil==='Admin'||legalUser(currentUser.ini))||VER_COMO){el.innerHTML='';return;}
   var a=avisosCircuito(currentUser.ini);
