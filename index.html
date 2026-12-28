@@ -1542,7 +1542,7 @@ async function refrescarTicketsSolo(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261228-4';
+var HUB_BUILD='20261228-5';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -2606,7 +2606,7 @@ function obCuerpo(i){
     +(ot.length?'<div class="ob-chs"><span class="ob-s">'+(i.g==='evidencia'?'Evidencia en el informe anual:':'Otros períodos:')+'</span>'+ot.map(function(o){return obChip(o,obPer(o.p));}).join('')+'</div>':'')
     +'<div class="ob-s">'+escHtml((obAreas()[i.l]||'')+' · '+obCita(i))+'</div>'+obmHist(i)+'</div>';
 }
-function obAvisoHab(i){var f=obMax(i).f||i.d,h=obHabil(f);return h===f||/en la práctica/.test(i.mt)?'':'<div class="ob-mx">'+(obCae(f).charAt(0).toUpperCase()+obCae(f).slice(1))+': tomar como límite el '+fmtDate(h)+'</div>';}
+function obAvisoHab(i){var f=obMax(i).f||(i.sg?'':i.d),h=obHabil(f);return !f||h===f||/en la práctica/.test(i.mt)?'':'<div class="ob-mx">'+(obCae(f).charAt(0).toUpperCase()+obCae(f).slice(1))+': tomar como límite el '+fmtDate(h)+'</div>';}
 function obFila(i,pre,o){
   o=o||{};var k=(pre||'l')+i.id,ab=!!OBL_AB[k],mx=i.sg?obMax(i).f:'';
   var nota=o.nota||(i.sg?'sugerida · máx. '+(mx?obCorta(mx,mx.slice(0,4)!==i.d.slice(0,4)):'a definir'):i.st!=='hecho'&&daysTo(i.d)>=0&&obHabil(i.d)!==i.d?obCae(i.d)+' · hacerlo hasta el '+obCorta(obHabil(i.d),obHabil(i.d).slice(0,4)!==i.d.slice(0,4)):'');
