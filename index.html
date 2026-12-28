@@ -1542,7 +1542,7 @@ async function refrescarTicketsSolo(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261228-2';
+var HUB_BUILD='20261228-3';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -2766,7 +2766,7 @@ function obmNota(i){
 function obmHist(i){
   if(!obmActivo())return '';
   var a=obmDeObl(i.id),red=OBL_RED&&OBL_RED.id===i.id,h='';
-  if(i.st!=='hecho'&&a.some(obmCumple))h+='<div class="ob-ok2"><span>Avisan que está cumplido. Revisá la respuesta y, si está acreditado, cerrala.</span><button class="btnp" data-obm="hecho" data-id="'+i.id+'">Marcar como hecho</button></div>';
+  if(i.st!=='hecho'&&a.some(obmCumple))h+='<div class="ob-ok2"><span>Avisan que está cumplido. Si está bien, cerrala.</span><button class="btnp" data-obm="hecho" data-id="'+i.id+'">Marcar como hecho</button></div>';
   h+=red?obmForm(i):'<div><button class="btnsm" data-obm="abrir" data-id="'+i.id+'">'+(a.some(function(m){return m.tp==='envio';})?'Volver a avisar':'Avisar al responsable')+'</button></div>';
   if(a.length)h+='<div class="ob-hi"><b>Historial</b>'+a.map(function(m){
     var fh=m.f?new Date(m.f).toLocaleString('es-AR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'',cab,ex='';
