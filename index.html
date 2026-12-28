@@ -1542,7 +1542,7 @@ async function refrescarTicketsSolo(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261228-3';
+var HUB_BUILD='20261228-4';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -2553,6 +2553,14 @@ function obMax(i){
   var f=i.mx||(!i.sg&&!i.mt?i.d:''),falta=i.sg&&!i.mx;
   return {f:f,h:'<div class="ob-mx'+(falta?' f':'')+'"><b>Máximo legal: '+(f?fmtDate(f):falta?'falta definir':'sin fecha fija')+'</b>'+(i.mt?' · '+escHtml(i.mt):'')+'</div>'};
 }
+// Último día hábil para cumplir: si la fecha cae en fin de semana o feriado, el hábil anterior (feriados fijos de AR, carnaval y Viernes Santo)
+var OB_FER=['2027-02-08','2027-02-09','2027-03-26','2028-02-28','2028-02-29','2028-04-14'],OB_FIJ=['01-01','03-24','04-02','05-01','05-25','06-20','07-09','12-08','12-25'];
+function obHabil(f){
+  var d=new Date(f+'T12:00:00'),s=f;if(isNaN(d))return f;
+  while(d.getDay()%6===0||OB_FER.indexOf(s)>=0||OB_FIJ.indexOf(s.slice(5))>=0){d.setDate(d.getDate()-1);s=obIso(d);}
+  return s;
+}
+function obCae(f){var g=new Date(f+'T12:00:00').getDay();return g===6?'cae sábado':g===0?'cae domingo':'cae feriado';}
 // Período a la vista: '3m' (de este mes hasta fin del tercer mes siguiente), un trimestre 'aaaa-Qn' o 'todo'
 var OBL_PER='3m';try{OBL_PER=localStorage.getItem('hub_obl_per')||'3m';}catch(e){}
 function obIso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
@@ -2593,14 +2601,15 @@ function obCuerpo(i){
   ot=ot.slice().sort(function(a,b){return a.d<b.d?-1:1;});
   if(i.se)ot=ot.filter(function(o){return o.d<i.d;}).slice(-1).concat(ot.filter(function(o){return o.d>i.d;}).slice(0,3));
   return '<div class="ob-lb2"><div class="ob-ed">'+obSel(i,'st')+obSel(i,'r')+'</div>'
-    +'<div class="ob-mx" style="margin-top:0">'+(i.sg?'Fecha sugerida: '+fmtDate(i.d):'Vence: '+fmtDate(i.d))+'</div>'+obMax(i).h
+    +'<div class="ob-mx" style="margin-top:0">'+(i.sg?'Fecha sugerida: '+fmtDate(i.d):'Vence: '+fmtDate(i.d))+'</div>'+obMax(i).h+obAvisoHab(i)
     +(i.x?'<p>'+escHtml(i.x)+'</p>':'')+(i.ev?'<p><b>Qué demostrar cada año:</b> '+escHtml(i.ev)+'</p>':'')
     +(ot.length?'<div class="ob-chs"><span class="ob-s">'+(i.g==='evidencia'?'Evidencia en el informe anual:':'Otros períodos:')+'</span>'+ot.map(function(o){return obChip(o,obPer(o.p));}).join('')+'</div>':'')
     +'<div class="ob-s">'+escHtml((obAreas()[i.l]||'')+' · '+obCita(i))+'</div>'+obmHist(i)+'</div>';
 }
+function obAvisoHab(i){var f=obMax(i).f||i.d,h=obHabil(f);return h===f||/en la práctica/.test(i.mt)?'':'<div class="ob-mx">'+(obCae(f).charAt(0).toUpperCase()+obCae(f).slice(1))+': tomar como límite el '+fmtDate(h)+'</div>';}
 function obFila(i,pre,o){
   o=o||{};var k=(pre||'l')+i.id,ab=!!OBL_AB[k],mx=i.sg?obMax(i).f:'';
-  var nota=o.nota||(i.sg?'sugerida · máx. '+(mx?obCorta(mx,mx.slice(0,4)!==i.d.slice(0,4)):'a definir'):'');
+  var nota=o.nota||(i.sg?'sugerida · máx. '+(mx?obCorta(mx,mx.slice(0,4)!==i.d.slice(0,4)):'a definir'):i.st!=='hecho'&&daysTo(i.d)>=0&&obHabil(i.d)!==i.d?obCae(i.d)+' · hacerlo hasta el '+obCorta(obHabil(i.d),obHabil(i.d).slice(0,4)!==i.d.slice(0,4)):'');
   return '<div class="ob-l'+(ab?' ab':'')+(i.st==='hecho'&&!o.nota?' ok':'')+'"><button class="ob-lh" data-obf="'+escHtml(k)+'" aria-expanded="'+ab+'"><span class="f'+(obVencida(i)?' v':'')+'">'+obCorta(i.d,o.anio)+'</span><span class="t">'+escHtml(o.t||obTit(i))+(nota?'<small>'+escHtml(nota)+'</small>':'')+(o.t?'':obmNota(i))+'</span>'+obPill(i)+'<i aria-hidden="true">›</i></button>'+(ab?obCuerpo(i):'')+'</div>';
 }
 function obLista(){
@@ -2798,7 +2807,7 @@ function obmSumar(r){
 // En la plantilla, {uno|varios} elige según la cantidad de destinatarios; la línea del detalle (nota interna) solo va si se la suma
 function obmPlantilla(i,t,ns,det){
   if(!det||!i.x)t=String(t||'').replace(/^.*\{detalle\}.*\n?/gm,'');
-  var mx=obMax(i).f,d={nombre:ns.map(function(n){var p=n.split(' ');return p.length>2&&/^(Juan|José|María|Ana)$/.test(p[0])?p[0]+' '+p[1]:p[0];}).join(', ').replace(/, ([^,]*)$/,function(m,u){return (/^h?[ií]/i.test(u)?' e ':' y ')+u;})||'…',que:obTit(i),fecha:fmtDate(i.d)+(i.sg&&mx?' (máximo del contrato: '+fmtDate(mx)+')':''),cita:obCita(i),detalle:i.x||'-'};
+  var mx=obMax(i).f,d={nombre:ns.map(function(n){var p=n.split(' ');return p.length>2&&/^(Juan|José|María|Ana)$/.test(p[0])?p[0]+' '+p[1]:p[0];}).join(', ').replace(/, ([^,]*)$/,function(m,u){return (/^h?[ií]/i.test(u)?' e ':' y ')+u;})||'…',que:obTit(i),fecha:fmtDate(i.d)+(i.sg&&mx?' (máximo del contrato: '+fmtDate(mx)+')':obHabil(i.d)!==i.d?' ('+obCae(i.d)+': enviarlo a más tardar el '+fmtDate(obHabil(i.d))+')':''),cita:obCita(i),detalle:i.x||'-'};
   return String(t||'').replace(/\{([^{}|]*)\|([^{}|]*)\}/g,function(m,a,b){return ns.length>1?b:a;}).replace(/\{(\w+)\}/g,function(m,k){return k in d?d[k]:m;});
 }
 function obmNombres(r){return r.sel.map(function(m){var c=obmContactos().find(function(c){return c.m===m;});return c?c.n:m.split('@')[0].split('.').map(function(p){return p.charAt(0).toUpperCase()+p.slice(1);}).join(' ');});}
