@@ -1529,11 +1529,11 @@ async function refrescarTicketsSolo(){
   try{
     if(!currentUser||document.visibilityState!=='visible')return;
     if(currentUser.mlaOnly&&!(currentUser.grupos&&currentUser.grupos.indexOf('Tickets')>=0))return;
-    if(Date.now()-TK_REFRESCO_TS<90*1000)return;
+    if(Date.now()-TK_REFRESCO_TS<90*1000||enFechaHito())return;
     TK_REFRESCO_TS=Date.now();
     var firma=function(a){return JSON.stringify((a||[]).map(function(t){return [t.id,t.estado,t.resp,t.deadline,(t.respuestaRaw||'').length,(t.cuerpoRaw||'').length];}));};
     var nuevos=(await getListItems(LIST_TICKETS)).map(mapTicket);
-    if(firma(nuevos)===firma(tickets))return;
+    if(firma(nuevos)===firma(tickets)||enFechaHito())return;
     tickets=nuevos;
     renderTickets();
     try{if(currentUser.perfil!=='Solicitante'){renderDash();renderTicketMetrics();}}catch(e){}
@@ -1542,7 +1542,7 @@ async function refrescarTicketsSolo(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261228-5';
+var HUB_BUILD='20261229-1';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -3428,17 +3428,49 @@ function timelineHitosHTML(t,editable){
         +(x.ok?'background:var(--gr-tx);color:#fff':'background:var(--surf);color:'+col+';border:2px solid '+col)+(editable?';cursor:pointer':'')+'">'+icon+'</div>'
       +'<div style="font-size:11px;font-weight:'+(i===actual?'700':'500')+';color:'+(x.ok?'var(--tx2)':col)+';margin-top:4px;line-height:1.25">'+escHtml(x.t)+'</div>'
       +(editable
-        ?'<input type="date" value="'+escHtml(x.f||'')+'" data-tid="'+t.id+'" onchange="fechaHito(this.dataset.tid,'+i+',this.value)" title="Fecha estimada (se puede cambiar)" style="font-size:10px;padding:1px 2px;margin-top:3px;width:100%;max-width:118px;border:1px solid transparent;background:transparent;color:'+(atrasado?'var(--rd-tx)':'var(--tx3)')+';text-align:center">'
+        ?'<input type="date" value="'+escHtml(x.f||'')+'" data-tid="'+t.id+'" data-hito="'+i+'" title="Fecha estimada: escribila y apretá Enter, o elegila en el calendario" style="font-size:10px;padding:1px 2px;margin-top:3px;width:100%;max-width:118px;border:1px solid transparent;background:transparent;color:'+(atrasado?'var(--rd-tx)':'var(--tx3)')+';text-align:center">'
         :'<div style="font-size:10px;color:'+(atrasado?'var(--rd-tx)':'var(--tx3)')+';margin-top:3px">'+(x.f?fmtDate(x.f):'sin fecha')+'</div>')
       +'</div>';
   });
   return h+'</div></div>';
 }
-async function guardarHitosTicket(t,hs){
-  var json=JSON.stringify(hs.map(function(h){return {t:h.t,ok:!!h.ok,f:h.f||''};}));
-  try{await updateListItem(LIST_TICKETS,t.id,{Hitos:json});t.hitos=JSON.parse(json);renderTickets();}
-  catch(e){showToast('Error al guardar el hito: '+e.message,true);}
+var HITO_COLA=Promise.resolve();
+// Se ve enseguida y se guarda en orden; mientras se está en una fecha no se redibuja, para no sacar al usuario del campo
+function guardarHitosTicket(t,hs){
+  var limpio=hs.map(function(h){return {t:h.t,ok:!!h.ok,f:h.f||''};}),antes=t.hitos,id=t.id;
+  t.hitos=limpio;pintarHitos();
+  HITO_COLA=HITO_COLA.then(async function(){
+    try{await updateListItem(LIST_TICKETS,id,{Hitos:JSON.stringify(limpio)});}
+    catch(e){
+      var a=tickets.find(function(x){return x.id===id;});if(a&&JSON.stringify(a.hitos)===JSON.stringify(limpio))a.hitos=antes;
+      showToast('Error al guardar el hito: '+e.message,true);pintarHitos();
+    }
+  });
+  return HITO_COLA;
 }
+function enFechaHito(){var a=document.activeElement;return !!(a&&a.dataset&&a.dataset.hito!=null);}
+var HITO_REPINTAR=false;
+function pintarHitos(){if(enFechaHito()){HITO_REPINTAR=true;return;}HITO_REPINTAR=false;renderTickets();}
+// Escribiendo, el navegador avisa un cambio por tecla: se guarda recién con Enter o al salir. Con el calendario, en el momento
+function confirmarFechaHito(el){
+  var v=el.value,mal=!!(el.validity&&el.validity.badInput);
+  if(/^00(2[4-9]|[3-9]\d)-/.test(v)){v='20'+v.slice(2);el.value=v;}
+  if(mal||(v&&!/^20\d\d-/.test(v))){el.value=el.defaultValue;showToast('Fecha incompleta o inválida: quedó la anterior',true);return;}
+  if(v===el.defaultValue)return;
+  el.defaultValue=v;window.fechaHito(el.dataset.tid,+el.dataset.hito,v);
+}
+(function(){
+  var es=function(e){return e.target&&e.target.dataset&&e.target.dataset.hito!=null;};
+  document.addEventListener('pointerdown',function(e){if(es(e))e.target._tec=false;});
+  document.addEventListener('keydown',function(e){
+    if(!es(e))return;
+    if(e.key==='Enter'){e.preventDefault();e.target.blur();}
+    else if(e.key==='Escape'){e.target.value=e.target.defaultValue;e.target.blur();}
+    else e.target._tec=true;
+  });
+  document.addEventListener('change',function(e){if(es(e)&&!e.target._tec)confirmarFechaHito(e.target);});
+  document.addEventListener('focusout',function(e){if(!es(e))return;confirmarFechaHito(e.target);setTimeout(function(){if(HITO_REPINTAR)pintarHitos();},0);});
+})();
 function toggleHito(tid,i){var t=tickets.find(function(x){return x.id===tid;});if(!t||!t.hitos[i])return;var hs=t.hitos.map(function(h){return Object.assign({},h);});hs[i].ok=!hs[i].ok;guardarHitosTicket(t,hs);showToast(hs[i].ok?'✓ Hito cumplido: '+hs[i].t:'Hito pendiente: '+hs[i].t);}
 function fechaHito(tid,i,val){var t=tickets.find(function(x){return x.id===tid;});if(!t||!t.hitos[i])return;var hs=t.hitos.map(function(h){return Object.assign({},h);});hs[i].f=val;guardarHitosTicket(t,hs);}
 
