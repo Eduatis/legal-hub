@@ -1186,7 +1186,7 @@ body.es-admin .solo-admin{display:block!important}
         <div class="field" style="margin:0"><label>Prioridad</label>
           <select id="tk-urgencia" onchange="onPrioridadChange()"><option value="Crítica">🚨 Crítica — hoy</option><option value="Alta">🔴 Alta</option><option value="Media" selected>🟡 Media</option><option value="Baja">🟢 Baja</option></select>
         </div>
-        <div class="field" style="margin:0"><label>🎯 Fecha estimada <span style="color:var(--tx3);font-weight:400">(opcional)</span></label>
+        <div class="field" style="margin:0"><label>🎯 ¿Lo necesitás para un día? <span style="color:var(--tx3);font-weight:400">(opcional)</span></label>
           <input type="date" id="tk-deadline">
         </div>
       </div>
@@ -1542,7 +1542,7 @@ async function refrescarTicketsSolo(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261230-1';
+var HUB_BUILD='20261230-2';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -1554,7 +1554,7 @@ async function buscarVersionNueva(){
 }
 function hayAlgoAbierto(){
   if(document.querySelector('.formov.open'))return true;
-  var ids=['punteo-ov','espera-ov','cierre-ov','repaso'];
+  var ids=['punteo-ov','espera-ov','cierre-ov','fx-ov','repaso'];
   return ids.some(function(id){var e=document.getElementById(id);return e&&e.style.display&&e.style.display!=='none';});
 }
 function recargarSiSePuede(){
@@ -1764,7 +1764,7 @@ function applyReadOnly(){
   var st=document.createElement('style');
   st.textContent='.btnedit,.btnrd,.acbtn,#tb-act>*{display:none!important}';
   document.head.appendChild(st);
-  var re=/^(guardarPunteo|marcarPMPunteo|cambiarRespPunteo|cambiarEtapa|editarResumen|anotarTicket|tomarTicket|marcarDevolucion|abrirEspera|retomarTicket|abrirCierreRapido|confirmarDwight|corregirDwight|unificarDuplicado|toggleHito|fechaHito|openFormTicket|openForm|edit|save|askDelete|socAutDelete|socAccDelete|cerrarTema|reabrirTema|cambiarEstado|gestionarTicket|guardarGestion|submitTicket|removeFechaDetail|confirmDelete)/;
+  var re=/^(guardarPunteo|marcarPMPunteo|cambiarRespPunteo|cambiarEtapa|editarResumen|anotarTicket|tomarTicket|marcarDevolucion|abrirFechas|guardarFechas|cancelarVerif|abrirEspera|retomarTicket|abrirCierreRapido|confirmarDwight|corregirDwight|unificarDuplicado|toggleHito|fechaHito|openFormTicket|openForm|edit|save|askDelete|socAutDelete|socAccDelete|cerrarTema|reabrirTema|cambiarEstado|gestionarTicket|guardarGestion|submitTicket|removeFechaDetail|confirmDelete)/;
   Object.keys(window).forEach(function(k){
     if(re.test(k)&&typeof window[k]==='function')window[k]=function(){showToast('Tu perfil es de solo lectura');};
   });
@@ -1828,6 +1828,8 @@ async function createListItem(listName,fields){
   return r.json();
 }
 async function updateListItem(listName,id,fields){
+  // Al cerrar un ticket, por la vía que sea, se da de baja la verificación pendiente
+  if(listName===LIST_TICKETS&&fields&&fields.Estado==='Resuelto'&&fields.Verificacion===undefined)fields.Verificacion='';
   const site=await getSiteId();
   const r=await graphFetch('https://graph.microsoft.com/v1.0/sites/'+site+'/lists/'+listName+'/items/'+id+'/fields',{method:'PATCH',body:JSON.stringify(fields)});
   if(!r.ok)throw new Error(await graphError(r,listName));
@@ -2035,8 +2037,8 @@ function armarRepaso(modo){
   // Tickets pendientes que me tocan (Admin: todos; Legal: asignados)
   var tk=tickets.filter(function(t){return t.estado!=='Resuelto'&&(esAdmin||t.resp===currentUser.ini);});
   var crit=tk.filter(function(t){return t.urgencia==='Crítica';});
-  var venc=tk.filter(function(t){var d=daysTo(t.deadline);return d!==null&&d<0&&t.urgencia!=='Crítica';});
-  var hoyM=tk.filter(function(t){var d=daysTo(t.deadline);return d!==null&&d>=0&&d<=1&&t.urgencia!=='Crítica';});
+  var venc=tk.filter(function(t){var d=daysTo(limiteTk(t));return d!==null&&d<0&&t.urgencia!=='Crítica';});
+  var hoyM=tk.filter(function(t){var d=daysTo(limiteTk(t));return d!==null&&d>=0&&d<=1&&t.urgencia!=='Crítica';});
   var sinTomar=tk.filter(function(t){return !t.tomadoTs;});
   var at=vTemas().filter(function(t){return t.estado!=='Cerrado';});
   var temVenc=at.filter(function(t){var d=daysTo(t.dead);return d!==null&&d<0;}).sort(function(a,b){return new Date(a.dead)-new Date(b.dead);});
@@ -2059,7 +2061,7 @@ function armarRepaso(modo){
     if(crit.length)pasos.push({t:'🚨 Tickets críticos',txt:'Atención: '+(crit.length===1?'hay un ticket crítico que se tiene que resolver hoy. ':'hay '+crit.length+' tickets críticos que se tienen que resolver hoy. ')+rpLista(crit,5,function(t){return rpNum(t)+', '+t.asuntoRaw+', de '+String(t.remitente).replace(/&[a-z#0-9]+;/g,'')+(esAdmin?', asignado a '+rpNombre(t.resp):'');}),
       det:crit.map(function(t){return rpNum(t)+': '+(tieneResp(t)?'ya tiene respuesta de Legal.':'todavía sin respuesta.');}).join(' ')});
     var urg=venc.concat(hoyM);
-    if(urg.length)pasos.push({t:'Tickets vencidos o que vencen ya',txt:(venc.length?venc.length+(venc.length===1?' ticket está vencido':' tickets están vencidos'):'')+(venc.length&&hoyM.length?' y ':'')+(hoyM.length?hoyM.length+' vencen hoy o mañana':'')+'. '+rpLista(urg,5,function(t){return rpNum(t)+', '+t.asuntoRaw+', '+rpVence(daysTo(t.deadline))+(esAdmin?', lo tiene '+rpNombre(t.resp):'');}),
+    if(urg.length)pasos.push({t:'Tickets vencidos o que vencen ya',txt:(venc.length?venc.length+(venc.length===1?' ticket está vencido':' tickets están vencidos'):'')+(venc.length&&hoyM.length?' y ':'')+(hoyM.length?hoyM.length+' vencen hoy o mañana':'')+'. '+rpLista(urg,5,function(t){return rpNum(t)+', '+t.asuntoRaw+', '+rpVence(daysTo(limiteTk(t)))+(esAdmin?', lo tiene '+rpNombre(t.resp):'');}),
       det:urg.map(function(t){return rpNum(t)+', pedido por '+String(t.remitente).replace(/&[a-z#0-9]+;/g,'')+'. Prioridad '+(t.urgencia||'sin indicar')+'.';}).join(' ')});
     if(esAdmin){
       var por={};tk.forEach(function(t){por[t.resp]=(por[t.resp]||0)+1;});
@@ -2372,7 +2374,7 @@ function renderTicketMetrics(){
   function stats(list){
     var pend=list.filter(function(t){return t.estado!=='Resuelto';});
     var viejos=pend.filter(function(t){return t.fecha&&dias(t.fecha,TODAY)>7;}).length;
-    var vencidos=pend.filter(function(t){var d=daysTo(t.deadline);return d!==null&&d<0;}).length;
+    var vencidos=pend.filter(function(t){var d=daysTo(limiteTk(t));return d!==null&&d<0;}).length;
     var res90=list.filter(function(t){return t.estado==='Resuelto'&&t.cierre&&new Date(t.cierre)>=hace90;});
     var prom=res90.length?Math.round(res90.reduce(function(s,t){return s+dias(t.fecha,t.cierre);},0)/res90.length):null;
     var masViejo=pend.reduce(function(m,t){return t.fecha?Math.max(m,dias(t.fecha,TODAY)):m;},0);
@@ -2917,8 +2919,8 @@ function renderHitosEditor(){
 }
 function moverHito(i,d){var j=i+d;if(j<0||j>=HITOS_EDIT.length)return;var x=HITOS_EDIT[i];HITOS_EDIT[i]=HITOS_EDIT[j];HITOS_EDIT[j]=x;renderHitosEditor();}
 function agregarHito(){HITOS_EDIT.push({t:'',ok:false,f:''});renderHitosEditor();var ins=document.querySelectorAll('#'+HITOS_TARGET+' input[type=text]');if(ins.length)ins[ins.length-1].focus();}
-// Modelo de hitos con fechas estimadas cada 7 días desde hoy (se pueden cambiar)
-function cargarHitosModelo(){if(HITOS_EDIT.length&&!confirm('¿Reemplazar los hitos actuales por los del modelo?'))return;HITOS_EDIT=HITOS_MODELO.map(function(t,i){var d=new Date();d.setDate(d.getDate()+7*(i+1));return {t:t,ok:false,f:d.toISOString().split('T')[0]};});renderHitosEditor();}
+// Modelo de hitos, sin fechas: se pone fecha solo a lo que alguien pidió para un día
+function cargarHitosModelo(){if(HITOS_EDIT.length&&!confirm('¿Reemplazar los hitos actuales por los del modelo?'))return;HITOS_EDIT=HITOS_MODELO.map(function(t){return {t:t,ok:false,f:''};});renderHitosEditor();}
 function onProyectoToggle(){document.getElementById('tk-hitos-wrap').style.display=document.getElementById('tk-es-proyecto').checked?'block':'none';}
 function setVistaTickets(v){TK_VISTA=v;renderTickets();}
 var HITOS_TARGET='tk-hitos-lista';
@@ -3119,6 +3121,7 @@ function fechaCorta(ts){return ts?fmtDate(String(ts).split('T')[0]):'';}
 function estadoAmigable(t){
   var quien=String(((legalUser(t.resp)||{}).name)||'Legal').split(' ')[0];
   if(t.estado==='Resuelto')return {icon:'✅',lbl:'Resuelto'+(t.cierreTs?' el '+fechaCorta(t.cierreTs):''),col:'var(--gr-tx)',bg:'var(--gr-bg)'};
+  if(t.verif)return {icon:'🔎',lbl:'Falta que '+t.verif.n+' confirme para cerrarlo',col:'var(--bl)',bg:'var(--bl-bg)'};
   if(t.esperaDesde)return {icon:'⏸',lbl:'Legal espera información de '+(t.esperaDe||'otra área'),col:'var(--am-tx)',bg:'var(--am-bg)'};
   if(tieneResp(t))return {icon:'💬',lbl:quien+' te respondió',col:'var(--bl)',bg:'var(--bl-bg)'};
   if(t.reabiertoTs)return {icon:'🔄',lbl:'Reabierto — '+quien+' lo retoma',col:'var(--am-tx)',bg:'var(--am-bg)'};
@@ -3129,7 +3132,7 @@ function fechasAmigables(t){
   if(t.estado==='Resuelto')return '';
   if(t.venc)return '<span style="color:var(--rd-tx);font-weight:600">⛔ Vence el '+fmtDate(t.venc)+(t.vencMotivo?' — '+escHtml(t.vencMotivo):'')+'</span>';
   if(t.esperaDesde)return 'La fecha estimada se corre mientras Legal espera';
-  return t.deadline?'🎯 Respuesta estimada: '+fmtDate(t.deadline):'';
+  return t.deadline&&!t.respTs?'🎯 '+escHtml((entPend(t)||{}).t||'Respuesta')+': '+fmtDate(t.deadline):'';
 }
 function tarjetaSolicitante(t){
   var e=estadoAmigable(t), cat=catDeTicket(t), col=CAT_COLOR[cat]||'#9CA3AF', fx=fechasAmigables(t);
@@ -3338,20 +3341,23 @@ function verTicket(id){
   h+='<div style="font-size:17px;font-weight:700;line-height:1.3;margin-bottom:2px">'+t.asunto+'</div>';
   h+='<div style="font-size:12px;color:var(--tx3);margin-bottom:12px">'+(ver?'De '+E(nombreSolicitante(t))+' → ':'Para ')+E(r.name||t.resp)+' · cargado el '+fmtDate(t.fecha)+'</div>';
   if(legal&&dwightPendiente(t)){var rn={};usersInGroup('Legal').forEach(function(u){rn[u.ini]=u.name;});h+=cajaDwightHTML(t,rn)+'<div style="height:10px"></div>';}
+  h+=bannerVerif(t);
   // 1. Cuándo vence
   var vb='';
   if(cerrado)vb='<div style="font-size:15px;font-weight:600;color:var(--gr-tx)">✅ Resuelto'+(t.cierreTs?' el '+fechaCorta(t.cierreTs):'')+'</div>';
   else{
     var sm=semaforoTicket(t);
     if(t.venc)vb='<div style="font-size:15px;font-weight:700;color:var(--rd-tx)">⛔ '+fmtDate(t.venc)+'</div><div style="font-size:12px;color:var(--tx2)">Vencimiento real, no se mueve'+(t.vencMotivo?' — '+E(t.vencMotivo):'')+'</div>';
-    else if(t.deadline)vb='<div style="font-size:15px;font-weight:700">🎯 '+fmtDate(t.deadline)+'</div><div style="font-size:12px;color:var(--tx2)">Fecha estimada de respuesta</div>';
-    else vb='<div style="font-size:13px;color:var(--tx3)">Sin fecha cargada</div>';
+    else if(t.deadline&&!t.respTs)vb='<div style="font-size:15px;font-weight:700">🎯 '+fmtDate(t.deadline)+'</div><div style="font-size:12px;color:var(--tx2)">Próxima entrega: '+E((entPend(t)||{}).t||'respuesta')+'</div>';
+    else vb='<div style="font-size:14px;font-weight:600">📂 Tema abierto, sin fecha comprometida</div>';
     vb+='<div style="font-size:12px;font-weight:600;margin-top:4px;color:'+sm.col+'">'+sm.icon+' '+E(sm.lbl)+'</div>';
     if(t.esperaDesde)vb+='<div style="font-size:12px;margin-top:4px;color:var(--am-tx)">⏸ Legal espera información de <b>'+E(t.esperaDe||'otra área')+'</b> desde el '+fechaCorta(t.esperaDesde)+' — mientras tanto la fecha no corre.</div>';
   }
   var cf=cadenaFechas(t);
   if(cf.length)vb+='<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--brd2);font-size:12px;line-height:1.7">'+cf.map(function(c,i){return '<div'+(i===cf.length-1?' style="font-weight:600"':' style="color:var(--tx2)'+(i?'':'')+'"')+'>'+(i?'↳ ':'')+E(c.lbl)+': '+E(c.f)+(c.mot?' <span style="color:var(--tx3);font-weight:400">— '+E(c.mot)+'</span>':'')+'</div>';}).join('')+'</div>';
-  h+=caja('⏰ Cuándo vence',vb);
+  var ec=(t.ents||[]).filter(function(x){return x.fe;});
+  if(ec.length)vb+='<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--brd2);font-size:12px;line-height:1.7">'+ec.map(function(x){return '<div>📤 '+E(x.t)+' · entregado el '+fechaCorta(x.fe)+'</div>';}).join('')+'</div>';
+  h+=caja('🗓️ Fechas',vb);
   // 2. Qué se pidió (resumen) — el texto completo queda plegado
   var rs=resumenPedido(t);
   h+=caja('📝 Qué se pidió'+(legal?' <a href="#" style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--bl)" data-tid="'+t.id+'" onclick="event.preventDefault();editarResumen(this.dataset.tid)">✏️ '+(rs.manual?'editar resumen':'escribir resumen')+'</a>':''),
@@ -3373,11 +3379,11 @@ function verTicket(id){
   // Acciones
   if(legal){
     var et=etapaTicket(t), b=function(fn,lbl){return '<button class="btns" style="font-size:12px;padding:5px 10px" data-tid="'+t.id+'" onclick="closeFormTicket();'+fn+'(this.dataset.tid)">'+lbl+'</button>';};
+    h+=cajaFechas(t,1);
     h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px">'
       +(et==='nuevo'?b('tomarTicket','🙋 Tomar'):'')
       +((et==='nuevo'||et==='tomado')&&!t.esperaDesde?b('abrirEspera','⏸ En espera'):'')
       +(t.esperaDesde&&!cerrado?b('retomarTicket','▶ Retomar'):'')
-      +(et==='tomado'?b('marcarDevolucion','📤 Ya devolvimos'):'')
       +(!cerrado&&!(t.cierreSolPor&&currentUser.perfil!=='Admin')?b('abrirCierreRapido',requiereOKCierre(t)?'🔒 Pedir cierre':'✅ Cerrar'):'')
       +'<button class="btnp" style="font-size:12px;padding:5px 10px" data-tid="'+t.id+'" onclick="gestionarTicket(this.dataset.tid)">✏️ Gestionar</button></div>';
   }else if(!lect){
@@ -3437,13 +3443,13 @@ function timelineHitosHTML(t,editable){
 var HITO_COLA=Promise.resolve();
 // Se ve enseguida y se guarda en orden; mientras se está en una fecha no se redibuja, para no sacar al usuario del campo
 function guardarHitosTicket(t,hs){
-  var limpio=hs.map(function(h){return {t:h.t,ok:!!h.ok,f:h.f||''};}),antes=t.hitos,id=t.id;
-  t.hitos=limpio;pintarHitos();
+  var limpio=hs.map(function(h){return {t:h.t,ok:!!h.ok,f:h.f||''};}),antes=t.hitos,id=t.id,ch=Object.assign(camposHitos(t,limpio),{Hitos:JSON.stringify(limpio)});
+  reflejar(t,ch);pintarHitos();
   HITO_COLA=HITO_COLA.then(async function(){
-    try{await updateListItem(LIST_TICKETS,id,{Hitos:JSON.stringify(limpio)});}
+    try{await updateListItem(LIST_TICKETS,id,ch);}
     catch(e){
       var a=tickets.find(function(x){return x.id===id;});if(a&&JSON.stringify(a.hitos)===JSON.stringify(limpio))a.hitos=antes;
-      showToast('Error al guardar el hito: '+e.message,true);pintarHitos();
+      showToast('Error al guardar el hito: '+e.message,true);pintarHitos();syncAll();
     }
   });
   return HITO_COLA;
@@ -3472,7 +3478,7 @@ function confirmarFechaHito(el){
   document.addEventListener('focusout',function(e){if(!es(e))return;confirmarFechaHito(e.target);setTimeout(function(){if(HITO_REPINTAR)pintarHitos();},0);});
 })();
 function toggleHito(tid,i){var t=tickets.find(function(x){return x.id===tid;});if(!t||!t.hitos[i])return;var hs=t.hitos.map(function(h){return Object.assign({},h);});hs[i].ok=!hs[i].ok;guardarHitosTicket(t,hs);showToast(hs[i].ok?'✓ Hito cumplido: '+hs[i].t:'Hito pendiente: '+hs[i].t);}
-function fechaHito(tid,i,val){var t=tickets.find(function(x){return x.id===tid;});if(!t||!t.hitos[i])return;var hs=t.hitos.map(function(h){return Object.assign({},h);});hs[i].f=val;guardarHitosTicket(t,hs);}
+function fechaHito(tid,i,val){var t=tickets.find(function(x){return x.id===tid;});if(!t||!t.hitos[i])return;var hv=t.hitos[i];if(hv.f&&val&&!hv.ok&&hv.f!==val){abrirFechas(tid,'pro',{i:i,t:hv.t,de:hv.f,a:val});return;}var hs=t.hitos.map(function(h){return Object.assign({},h);});hs[i].f=val;guardarHitosTicket(t,hs);}
 
 // ─── MODO REUNIÓN (management de los lunes) ────────────────────────────────
 var REU={slides:[],i:0};
@@ -3627,6 +3633,7 @@ function rachaSinAvance(tid,sem){
 var PUN_GRUPOS={1:{icon:'🔴',lbl:'Vencidos o atrasados',col:'var(--rd-tx)'},2:{icon:'🟠',lbl:'Vencen hoy o mañana · críticos',col:'#C2410C'},3:{icon:'🟡',lbl:'Esta semana · prioridad Alta',col:'var(--am-tx)'},4:{icon:'🟢',lbl:'Resto',col:'var(--gr-tx)'},5:{icon:'🔒',lbl:'Cerrados',col:'var(--tx3)'}};
 function grupoPunteo(t){
   if(t.estado==='Resuelto')return 5;
+  if(t.verif)return 4;
   var dv=t.venc?daysTo(t.venc):null, sinResp=!t.respTs, d=(!t.venc&&!t.esperaDesde&&sinResp)?daysTo(t.deadline):null;
   if((dv!==null&&dv<0)||(d!==null&&d<0))return 1;
   if(t.urgenciaRaw==='Crítica'||(dv!==null&&dv<=1)||(d!==null&&d<=1))return 2;
@@ -3740,7 +3747,7 @@ function pintarPunteo(){
     +'<div style="height:5px;background:var(--surf2);border-radius:4px;margin-bottom:14px;overflow:hidden"><div style="height:100%;width:'+Math.round(hechos*100/lista.length)+'%;background:var(--gr-tx)"></div></div>'
     +'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px">'+(t.esProyecto?'<span class="badge" style="background:var(--bl-bg);color:var(--bl)">🧩 Complejo</span>':'')+'<span class="mono" style="font-size:11px">'+t.num+'</span>'+prioBadge(t)+'<span class="badge" style="background:'+et.bg+';color:'+et.tx+'">'+et.icon+' '+et.lbl+'</span><span style="font-size:12px;font-weight:600;color:'+sem.col+'">'+sem.icon+' '+sem.lbl+'</span></div>'
     +'<div style="font-size:20px;font-weight:700;line-height:1.3">'+t.asunto+'</div>'
-    +'<div style="font-size:13px;color:var(--tx2);margin-top:4px">De <b>'+escHtml(nombreSolicitante(t))+'</b> → '+escHtml(rpNombre(t.resp))+(t.deadline?' · 🎯 Estimado '+fmtDate(t.deadline):'')+(t.venc?' · <b style="color:var(--rd-tx)">⛔ Vence '+fmtDate(t.venc)+(t.vencMotivo?' ('+escHtml(t.vencMotivo)+')':'')+'</b>':'')+'</div>'
+    +'<div style="font-size:13px;color:var(--tx2);margin-top:4px">De <b>'+escHtml(nombreSolicitante(t))+'</b> → '+escHtml(rpNombre(t.resp))+(t.venc?' · <b style="color:var(--rd-tx)">⛔ Vence '+fmtDate(t.venc)+(t.vencMotivo?' ('+escHtml(t.vencMotivo)+')':'')+'</b>':'')+'</div>'
     +(t.esProyecto?pipelineHTML(t.hitos||[],true):'')
     +(ultResp?'<div style="font-size:12px;margin-top:10px;padding:8px 10px;background:var(--gr-bg);color:var(--gr-tx);border-radius:var(--rs);white-space:pre-wrap">💬 Última respuesta: '+escHtml(ultResp.length>300?ultResp.substring(0,300)+'…':ultResp)+'</div>':'')
     +'<div style="margin-top:12px;padding:10px 12px;border-radius:var(--rs);background:var(--surf2);font-size:13px"><b>Semana anterior:</b> '+(p?'<span style="color:'+(PUN_UI[p.res]||{}).col+'">'+((PUN_UI[p.res]||{}).icon||'')+' '+escHtml(p.res)+'</span>'+(p.nota?' — '+escHtml(p.nota):''):'<span style="color:var(--tx3)">primer punteo de este ticket</span>')
@@ -3750,13 +3757,7 @@ function pintarPunteo(){
     +'<div class="field"><label>Próximo paso <span style="color:var(--tx3);font-weight:400">(qué sigue, quién y para cuándo — se guarda en el ticket)</span></label><input id="punteo-prox" value="'+escHtml(t.prox||'')+'" placeholder="Ej: Camila manda la adenda al propietario el jueves"></div>'
     +(t.estado!=='Resuelto'&&!VER_COMO&&currentUser.perfil!=='Lectura'?'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin:-4px 0 12px"><div class="field" style="margin:0;flex:0 0 200px"><label>📍 En qué está</label><select id="punteo-etapa">'+ETAPAS_LEGAL.slice(0,6).map(function(n,i){return '<option value="'+i+'"'+(i===etapaLegal(t)?' selected':'')+'>'+n+'</option>';}).join('')+'</select></div>'
       +'<div class="field" style="margin:0;flex:1;min-width:200px"><label>Comentario para el solicitante <span style="color:var(--tx3);font-weight:400">(opcional — lo ve en su ticket)</span></label><input id="punteo-etapa-com" placeholder="Ej: Ya tenemos la adenda, la estamos revisando"></div></div>':'')
-    +(currentUser.perfil==='Admin'&&!SIMULA&&!VER_COMO&&t.estado!=='Resuelto'?(t.venc&&!t.deadline
-      ?'<div style="font-size:12px;color:var(--tx3);margin:-4px 0 10px">⛔ Tiene vencimiento real ('+fmtDate(t.venc)+'): esa fecha no se reprograma.</div>'
-      :'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin:-4px 0 12px;padding:8px 10px;border:1px dashed var(--brd2);border-radius:var(--rs)">'
-        +'<div class="field" style="margin:0;flex:0 0 160px"><label>🗓️ '+(t.deadline?'Reprogramar fecha estimada':'Poner fecha estimada')+'</label><input type="date" id="punteo-dead" value="'+(t.deadline||'')+'"></div>'
-        +'<div class="field" style="margin:0;flex:1;min-width:200px"><label>Motivo <span style="color:var(--tx3);font-weight:400">(opcional — lo ve el solicitante)</span></label><input id="punteo-dead-mot" placeholder="Ej: esperamos la firma del propietario"></div>'
-        +(vecesReprog(t)?'<div style="font-size:11px;color:var(--am-tx);width:100%">Ya se reprogramó '+vecesReprog(t)+(vecesReprog(t)>1?' veces':' vez')+' · fecha original: '+fechaOriginal(t)+'</div>':'')
-      +'</div>'):'')
+    +'<div id="punteo-fechas">'+(currentUser.perfil!=='Lectura'&&!VER_COMO?cajaFechas(t):'')+'</div>'
     +(currentUser.perfil==='Admin'&&!SIMULA&&!VER_COMO?''+(t.estado!=='Resuelto'?'<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:-4px 0 12px">👤 <b>Responsable</b><select id="punteo-resp" class="fsel" style="width:auto" data-tid="'+t.id+'" onchange="cambiarRespPunteo(this.dataset.tid,this.value)">'+(legalUser(t.resp)?'':'<option value="">'+escHtml(t.resp||'sin asignar')+'</option>')+usersInGroup('Legal').map(function(u){return '<option value="'+escHtml(u.ini)+'"'+(u.ini===t.resp?' selected':'')+'>'+escHtml(u.name)+'</option>';}).join('')+'</select><span style="color:var(--tx3)">se guarda al elegir</span></label>':'')+'<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:-4px 0 10px;cursor:pointer"><input type="checkbox" style="width:auto" '+(t.pm?'checked':'')+' data-tid="'+t.id+'" onchange="marcarPMPunteo(this.dataset.tid,this.checked)"> 📊 <b>Llevar a la reunión de management</b> <span style="color:var(--tx3)">(aparece en el Modo reunión)</span></label>':'')
     +(r?'<div style="font-size:12px;margin-bottom:8px;color:'+(PUN_UI[r.res]||{}).col+'">Ya punteado esta semana: '+((PUN_UI[r.res]||{}).icon||'')+' '+escHtml(r.res)+' — podés cambiarlo.</div>':'')
     +(currentUser.perfil==='Lectura'?'<div style="font-size:12px;color:var(--tx3);margin-bottom:8px">👁 Solo lectura: ves el punteo pero no lo modificás.</div><div style="display:none">':'<div style="display:flex;gap:8px;flex-wrap:wrap">')
@@ -3769,8 +3770,10 @@ function pintarPunteo(){
 }
 // ─── Reprogramar la fecha estimada (🎯 Deadline). El vencimiento real (⛔) no se mueve nunca. ───
 // Deja en el historial: fecha anterior → nueva, la fecha ORIGINAL (la primera que tuvo) y cuántas veces se reprogramó.
-function fechaOriginal(t){var m=String(t.respuestaRaw||'').match(/🗓️ Reprogramado[^\n]*?original: ([^)·]+?)(?: ·|\))/);return m?m[1]:(t.deadline?fmtDate(t.deadline):'');}
-function vecesReprog(t){return (String(t.respuestaRaw||'').match(/🗓️ Reprogramado/g)||[]).length;}
+// Solo cuenta la entrega en curso: una vuelta nueva arranca su propia cadena de fechas
+function histEntrega(t){var h=String(t.respuestaRaw||''),i=Math.max(h.lastIndexOf('🔁 Nueva vuelta:'),h.lastIndexOf('🎯 Próxima entrega:'));return i<0?h:h.slice(i);}
+function fechaOriginal(t){var m=histEntrega(t).match(/🗓️ Reprogramado[^\n]*?original: ([^)·]+?)(?: ·|\))/);return m?m[1]:(t.deadline?fmtDate(t.deadline):'');}
+function vecesReprog(t){return (histEntrega(t).match(/🗓️ Reprogramado/g)||[]).length;}
 // Formato: "🗓️ Reprogramado · Fecha original: X · Fecha actualizada: Y" y luego "Fecha actualizada 2: Z", 3, 4…
 function lineaReprog(t,nueva,motivo){
   var n=vecesReprog(t)+1;
@@ -3778,7 +3781,7 @@ function lineaReprog(t,nueva,motivo){
 }
 // Cadena de fechas para mostrar: [{lbl:'Fecha original',f},{lbl:'Fecha actualizada',f,mot},{lbl:'Fecha actualizada 2',…}]
 function cadenaFechas(t){
-  var bs=String(t.respuestaRaw||'').split(/\n\n+/).filter(function(b){return /🗓️ Reprogramado/.test(b);});
+  var bs=histEntrega(t).split(/\n\n+/).filter(function(b){return /🗓️ Reprogramado/.test(b);});
   if(!bs.length)return [];
   var out=[{lbl:'Fecha original',f:fechaOriginal(t)}];
   bs.forEach(function(b,i){
@@ -3883,15 +3886,9 @@ async function guardarPunteo(res){
       var ft={};
       if(nota&&(nota!==notaAntes||res!==resAntes)){ft.Respuesta=(t.respuestaRaw?t.respuestaRaw+'\n\n':'')+selloAhora()+' 📋 Punteo S'+(PUN.sem.split('-S')[1]||'')+' ('+(res==='Avanzó'?'✅ avanzó':'⏸ sin avance')+'): '+nota;if(res==='Avanzó')ft.Novedad=nota;}
       if(prox!==(t.prox||''))ft.ProximoPaso=prox;
-      var dEl=document.getElementById('punteo-dead'), nd=dEl?dEl.value:'';
-      if(dEl&&nd&&nd!==(t.deadline||'')){
-        var mot=(document.getElementById('punteo-dead-mot')||{}).value||'';
-        ft.Deadline=nd+'T00:00:00Z';
-        if(t.deadline){var hb=ft.Respuesta||t.respuestaRaw||'';ft.Respuesta=(hb?hb+'\n\n':'')+lineaReprog(t,nd,mot.trim());}
-      }
       var eEl=document.getElementById('punteo-etapa'), eCom=((document.getElementById('punteo-etapa-com')||{}).value||'').trim();
       if(eEl&&(+eEl.value!==etapaLegal(t)||eCom)){var hb2=ft.Respuesta||t.respuestaRaw||'';ft.Respuesta=(hb2?hb2+'\n\n':'')+selloAhora()+' 📍 Etapa: '+ETAPAS_LEGAL[+eEl.value]+(eCom?' — '+eCom:'');}
-      if(Object.keys(ft).length){await updateListItem(LIST_TICKETS,t.id,ft);if(ft.Respuesta)t.respuestaRaw=ft.Respuesta;if(ft.Novedad)t.nov=ft.Novedad;if(ft.ProximoPaso!=null)t.prox=ft.ProximoPaso;if(ft.Deadline)t.deadline=nd;}
+      if(Object.keys(ft).length){await updateListItem(LIST_TICKETS,t.id,ft);if(ft.Respuesta)t.respuestaRaw=ft.Respuesta;if(ft.Novedad)t.nov=ft.Novedad;if(ft.ProximoPaso!=null)t.prox=ft.ProximoPaso;}
     }
     if(r){await updateListItem(LIST_PUNTEO,r.id,fields);r.res=res;r.nota=nota;r.por=currentUser.ini;}
     else{var c=await createListItem(LIST_PUNTEO,fields);PUN.rows.push({id:c.id,sem:PUN.sem,tid:String(t.id),res:res,nota:nota,por:currentUser.ini});}
@@ -4292,10 +4289,10 @@ async function guardarEspera(tid){
 async function retomarTicket(tid){
   var t=tickets.find(function(x){return x.id===tid;});if(!t||!t.esperaDesde)return;
   var dias=contarHabiles(t.esperaDesde,todayStr());
-  var nuevo=t.deadline&&dias?sumarDiasHabiles(t.deadline+'T12:00:00',dias):t.deadline;
-  if(!confirm('Retomar '+String(t.num).replace(/&[a-z#0-9]+;/g,'')+'\n\nEstuvo '+dias+(dias===1?' día hábil':' días hábiles')+' en espera de '+t.esperaDe+'.'+(t.deadline&&dias?'\nEl deadline pasa del '+fmtDate(t.deadline)+' al '+fmtDate(nuevo)+'.':'')))return;
+  var corre=t.deadline&&!t.respTs, nuevo=corre&&dias?sumarDiasHabiles(t.deadline+'T12:00:00',dias):t.deadline;
+  if(!confirm('Retomar '+String(t.num).replace(/&[a-z#0-9]+;/g,'')+'\n\nEstuvo '+dias+(dias===1?' día hábil':' días hábiles')+' en espera de '+t.esperaDe+'.'+(corre&&dias?'\nLa fecha pasa del '+fmtDate(t.deadline)+' al '+fmtDate(nuevo)+'.':'')))return;
   var f={EsperaDesde:'',EsperaDe:'',EsperaTipo:'',RecordarEspera:null,DiasEspera:(t.diasEspera||0)+dias,
-    Respuesta:(t.respuestaRaw?t.respuestaRaw+'\n\n':'')+selloHist()+' ▶ Retomado: '+dias+(dias===1?' día hábil':' días hábiles')+' en espera de '+t.esperaDe+(t.deadline&&dias?'; fecha estimada corrida al '+fmtDate(nuevo):'')};
+    Respuesta:(t.respuestaRaw?t.respuestaRaw+'\n\n':'')+selloHist()+' ▶ Retomado: '+dias+(dias===1?' día hábil':' días hábiles')+' en espera de '+t.esperaDe+(corre&&dias?'; fecha estimada corrida al '+fmtDate(nuevo):'')};
   if(nuevo&&nuevo!==t.deadline)f.Deadline=nuevo+'T00:00:00Z';
   try{await updateListItem(LIST_TICKETS,t.id,f);await syncAll();showToast('▶ Retomado'+(f.Deadline?' — nueva fecha estimada '+fmtDate(nuevo):''));}
   catch(e){showToast('Error: '+e.message,true);}
@@ -5045,13 +5042,13 @@ function escUrl(s){s=String(s==null?'':s).trim();return (/^[a-z][a-z0-9+.\-]*:/i
 // Los campos de texto de Tickets los escribe cualquier solicitante: se guardan ya escapados para mostrar; *Raw = texto original (para mails)
 function mapTicket(item){var f=item.fields;return{id:item.id,num:escHtml(f.NumTicket||ticketNumFromId(item.id,f.FechaRecibido)),remitente:escHtml(f.Remitente),remitenteRaw:f.Remitente||'',email:(f.EmailRemitente||'').toLowerCase(),asunto:escHtml(f.Asunto),asuntoRaw:f.Asunto||'',resp:f.Responsable||'',cuerpo:escHtml(f.Cuerpo),cuerpoRaw:f.Cuerpo||'',fecha:f.FechaRecibido?f.FechaRecibido.split('T')[0]:'',estado:(f.Estado==='Resuelto'?'Resuelto':'En curso'),link:f.LinkMail||'',cat:escHtml(f.Categoria),catRaw:f.Categoria||'',sitio:escHtml(f.CodigoSitio),sitioRaw:f.CodigoSitio||'',deadline:f.Deadline?f.Deadline.split('T')[0]:'',bloq:escHtml(f.BloqQuien),bloqQuienRaw:f.BloqQuien||'',respuesta:escHtml(f.Respuesta),respuestaRaw:f.Respuesta||'',urgencia:escHtml(f.Urgencia),urgenciaRaw:f.Urgencia||'',cierre:f.FechaCierre?f.FechaCierre.split('T')[0]:'',
   // Timeline: creado → tomado por Legal → primera devolución → cerrado (fechas completas)
-  creadoTs:f.FechaRecibido||'',tomadoTs:f.FechaTomado||'',tomadoPor:escHtml(f.TomadoPor),respTs:f.FechaRespuesta||'',cierreTs:f.FechaCierre||'',esProyecto:!!f.EsProyecto,hitos:parseHitos(f.Hitos),pais:f.Pais||'',venc:f.VencimientoReal?f.VencimientoReal.split('T')[0]:'',vencMotivo:f.MotivoVencimiento||'',vencImpacto:f.ImpactoVencimiento||'',esperaDesde:f.EsperaDesde||'',esperaDe:f.EsperaDe||'',diasEspera:f.DiasEspera||0,pmRaw:!!f.ParaManagement,pmFecha:f.ParaManagementFecha||'',pm:pmVigente(!!f.ParaManagement,f.ParaManagementFecha),nov:f.Novedad||'',prox:f.ProximoPaso||'',dec:f.DecisionRequerida||'',esperaTipo:f.EsperaTipo||'',cierreAuto:f.CierreAuto||'',reabiertoTs:f.FechaReapertura||'',cierreSolPor:f.CierreSolicitadoPor||'',cierreSolTs:f.CierreSolicitadoTs||'',cierreSolCom:f.CierreSolicitadoComent||'',planVac:f.PlanVacaciones||'',delegadoDe:f.DelegadoDe||'',delegadoTs:f.DelegadoTs||'',notaDeleg:f.NotaDelegacion||'',correosRaw:f.Correos||'',buscarCorreos:f.BuscarCorreos||'',claveCorreos:f.CorreosBusqueda||''};}
+  creadoTs:f.FechaRecibido||'',tomadoTs:f.FechaTomado||'',tomadoPor:escHtml(f.TomadoPor),respTs:f.FechaRespuesta||'',cierreTs:f.FechaCierre||'',esProyecto:!!f.EsProyecto,hitos:parseHitos(f.Hitos),pais:f.Pais||'',venc:f.VencimientoReal?f.VencimientoReal.split('T')[0]:'',vencMotivo:f.MotivoVencimiento||'',vencImpacto:f.ImpactoVencimiento||'',esperaDesde:f.EsperaDesde||'',esperaDe:f.EsperaDe||'',diasEspera:f.DiasEspera||0,pmRaw:!!f.ParaManagement,pmFecha:f.ParaManagementFecha||'',pm:pmVigente(!!f.ParaManagement,f.ParaManagementFecha),nov:f.Novedad||'',prox:f.ProximoPaso||'',dec:f.DecisionRequerida||'',esperaTipo:f.EsperaTipo||'',cierreAuto:f.CierreAuto||'',reabiertoTs:f.FechaReapertura||'',cierreSolPor:f.CierreSolicitadoPor||'',cierreSolTs:f.CierreSolicitadoTs||'',cierreSolCom:f.CierreSolicitadoComent||'',planVac:f.PlanVacaciones||'',delegadoDe:f.DelegadoDe||'',delegadoTs:f.DelegadoTs||'',notaDeleg:f.NotaDelegacion||'',correosRaw:f.Correos||'',buscarCorreos:f.BuscarCorreos||'',claveCorreos:f.CorreosBusqueda||'',entRaw:parseEnts(f.Entregas),ents:normEnts(parseEnts(f.Entregas),f.Deadline?f.Deadline.split('T')[0]:'',f.FechaRespuesta||''),verif:parseVerif(f.Verificacion)};}
 
 // ─── TICKETS: prioridad, orden y timeline ───────────────────────────────────
 var PRIO_RANK={'Crítica':4,'Alta':3,'Media':2,'Baja':1};
 var PRIO_LABEL={'Crítica':'🚨 Crítica — hoy','Alta':'🔴 Alta','Media':'🟡 Media','Baja':'🟢 Baja'};
 function prioRank(t){return PRIO_RANK[t.urgencia]||0;}
-function dlKey(t){var f=t.venc||t.deadline;return f?new Date(f).getTime():Infinity;}
+function dlKey(t){var f=limiteTk(t);return f?new Date(f).getTime():Infinity;}
 // deadline: el más próximo primero (sin deadline al final); empata por prioridad. prioridad: mayor primero; empata por deadline.
 function ordenarTickets(list,modo){
   return list.sort(function(a,b){
@@ -5065,10 +5062,11 @@ function fmtDateTime(ts){if(!ts)return '';var d=new Date(ts);return d.toLocaleDa
 // algo escrito por una persona (no los registros automáticos: mail recibido, asistente, espera, delegación, cierre…)
 function tieneResp(t){
   if(t.respTs)return true;
+  var ue=(t.entRaw||[])[(t.entRaw||[]).length-1];if(ue&&!ue.fe)return false; // hay una entrega en curso
   var h=String(t.respuestaRaw||'');if(!h)return false;
   // Tampoco cuentan las notas del punteo semanal (📋 Punteo / 📝 Minuta), las notas internas (🔒) ni los pedidos de cierre:
   // son registros del equipo, no una devolución al solicitante.
-  return h.split(/\n\n+/).some(function(b){b=b.trim();return b&&!/· auto\]|📧|🤖|⏸|▶|🏖️|↩️|✅ Cierre|🗓|🔁|📣|📋 Punteo|📝 Minuta|👁 Avance|⚠️ Posible duplicado|✔️ Datos de Dwight|📍 Etapa|🧾 Resumen|🔒|Pidió cerrar|Cierre no aprobado/.test(b);});
+  return h.split(/\n\n+/).some(function(b){b=b.trim();return b&&!/· auto\]|📧|🤖|⏸|▶|🏖️|↩️|✅ Cierre|🗓|🔁|📣|📋 Punteo|📝 Minuta|👁 Avance|⚠️ Posible duplicado|✔️ Datos de Dwight|📍 Etapa|🧾 Resumen|🔒|🎯 Próxima|🔁 Nueva|🔎|👤|Pidió cerrar|Cierre no aprobado/.test(b);});
 }
 function ticketTimeline(t,compacto){
   // Los tickets simples no llevan timeline de etapas: solo cuándo se creó (y cuándo se cerró). El timeline completo es para los complejos.
@@ -5126,7 +5124,7 @@ function onPrioridadChange(){
   var vOn=document.getElementById('tkv-on');if(vOn&&vOn.checked){dl.value='';dl.disabled=true;return;}
   if(crit){dl.value=todayStr();dl.disabled=true;}else{dl.disabled=false;if(dl.value===todayStr())dl.value='';}
   var h=document.getElementById('tk-sla-hint');
-  if(h)h.textContent=crit?'':'La fecha estimada es el compromiso de Legal: si no ponés una, queda en '+SLA_DIAS[p]+' días hábiles ('+fmtDate(deadlinePorPrioridad(p))+'). Si además hay un plazo que no se puede mover, marcalo abajo.';
+  if(h)h.textContent=crit?'':'Poné una fecha solo si necesitás algo para un día puntual (por ejemplo, un borrador). Si no, el tema queda abierto y vas viendo los avances. Si hay un plazo que no se puede mover, marcalo abajo.';
 }
 async function tomarTicket(id){
   try{
@@ -5863,13 +5861,13 @@ function vencidosMios(){
   var ini=currentUser.ini;
   var temasH=vTemas().filter(function(t){var d=daysTo(t.dead);return t.estado!=='Cerrado'&&(t.resp===ini||(t.bloqueado&&t.bloqQuien===ini))&&d!==null&&d<=0;})
     .sort(function(a,b){return a.dead<b.dead?-1:1;});
-  var fTk=function(t){return t.venc||t.deadline;};
+  var fTk=limiteTk;
   var tksH=tickets.filter(function(t){var d=fTk(t)?daysTo(fTk(t)):null;return t.resp===ini&&t.estado!=='Resuelto'&&!t.esperaDesde&&d!==null&&d<=0;})
     .sort(function(a,b){return fTk(a)<fTk(b)?-1:1;});
   return {temas:temasH,tks:tksH};
 }
 function mostrarPopupPendientes(){
-  var v=vencidosMios(),temasH=v.temas,tksH=v.tks,fTk=function(t){return t.venc||t.deadline;};
+  var v=vencidosMios(),temasH=v.temas,tksH=v.tks,fTk=limiteTk;
   if(!temasH.length&&!tksH.length)return;
   var hora=new Date().getHours();
   document.getElementById('popup-greeting').textContent=(hora<12?'Buenos días':hora<19?'Buenas tardes':'Buenas noches')+', '+currentUser.name.split(' ')[0]+' 👋';
@@ -5955,6 +5953,16 @@ function impactoBadge(t){var u=IMPACTO_UI[t.vencImpacto];return u?'<span class="
 function rojoDesde(t){return t.vencImpacto==='Alto'?5:t.vencImpacto==='Medio'?2:1;}
 function semaforoTicket(t){
   var dv=t.venc?daysTo(t.venc):null;
+  if(t.estado!=='Resuelto'){
+    if(t.verif)return {icon:'🔎',lbl:'Esperando que '+t.verif.n+' lo verifique',col:'var(--bl)'};
+    // Tema abierto: ya se entregó o no tiene fecha → no puede estar vencido
+    if((t.respTs||!t.venc)&&(t.respTs||t.esperaDesde||!t.deadline)){
+      var qz=sinMovimiento(t)?' · '+diasSinMov(t)+' días sin novedades':'';
+      if(t.esperaDesde)return {icon:'⏸',lbl:'En espera de '+t.esperaDe+' desde '+fmtDate(t.esperaDesde)+qz,col:'var(--am-tx)'};
+      if(qz)return {icon:'🐢',lbl:'Abierto'+qz,col:'var(--am-tx)'};
+      return {icon:'📂',lbl:t.respTs?'Abierto · última entrega '+fmtDate(String(t.respTs).split('T')[0]):'Abierto, sin fecha',col:'var(--bl)'};
+    }
+  }
   if(t.estado==='Resuelto'||t.respTs){
     var fin=(t.respTs||t.cierreTs||'').split('T')[0];
     if(t.venc)return fin&&fin>t.venc?{icon:'⛔',lbl:'Cumplido después del vencimiento real',col:'var(--rd-tx)'}:{icon:'✔️',lbl:'Cumplido antes del vencimiento',col:'var(--gr-tx)'};
@@ -5969,7 +5977,6 @@ function semaforoTicket(t){
     if(dv<=7)return {icon:'🟡',lbl:txt+esp,col:'var(--am-tx)'};
     return {icon:'🟢',lbl:txt+esp,col:'var(--gr-tx)'};
   }
-  if(t.esperaDesde)return {icon:'⏸',lbl:'En espera de '+t.esperaDe+' desde '+fmtDate(t.esperaDesde),col:'var(--am-tx)'};
   var d=daysTo(t.deadline);
   if(d===null)return {icon:'⚪',lbl:'Sin fecha estimada',col:'var(--tx3)'};
   if(d<0)return {icon:'⏰',lbl:'Atrasado '+(-d)+(d===-1?' día':' días')+' (fecha estimada)',col:'#C2410C'};
@@ -6053,7 +6060,7 @@ function renderTickets(){
     return;
   }
   // Filtros especiales que vienen del tablero (no tienen selector propio)
-  var chip=extra?'<div style="margin-bottom:10px"><span class="badge" style="background:var(--bl-bg);color:var(--bl);cursor:pointer;padding:4px 10px" onclick="TK_EXTRA=\'\';renderTickets()">Filtro: '+(extra==='dwight'?'🤖 Cargados por Dwight, a confirmar':extra==='estancado'?'⏸ Estancados':extra==='pm'?'📊 Para management':extra==='rojo'?'⛔ Vencimientos reales en zona roja':extra==='nuevos'?'🆕 Nuevos desde tu último ingreso':extra==='h24'?'🆕 Creados '+lblRecientes()+' (todos los estados, el más nuevo primero)':extra==='h48'?'🆕 Creados en las últimas 48 h hábiles (desde '+fmtCorte48()+', todos los estados, el más nuevo primero)':'Vencen en los próximos 7 días')+' ✕</span></div>':'';
+  var chip=extra?'<div style="margin-bottom:10px"><span class="badge" style="background:var(--bl-bg);color:var(--bl);cursor:pointer;padding:4px 10px" onclick="TK_EXTRA=\'\';renderTickets()">Filtro: '+(extra==='dwight'?'🤖 Cargados por Dwight, a confirmar':extra==='estancado'?'🐢 Sin movimiento':extra==='pm'?'📊 Para management':extra==='rojo'?'⛔ Vencimientos reales en zona roja':extra==='nuevos'?'🆕 Nuevos desde tu último ingreso':extra==='h24'?'🆕 Creados '+lblRecientes()+' (todos los estados, el más nuevo primero)':extra==='h48'?'🆕 Creados en las últimas 48 h hábiles (desde '+fmtCorte48()+', todos los estados, el más nuevo primero)':'Vencen en los próximos 7 días')+' ✕</span></div>':'';
   if(extra==='h24'||extra==='h48')list.sort(function(a,b){return String(a.creadoTs)<String(b.creadoTs)?1:-1;});
   else{var nRec=base.filter(esReciente).length;chip='<div style="margin-bottom:10px"><span class="badge" style="background:var(--bl);color:#fff;cursor:pointer;padding:5px 12px;font-size:12px'+(nRec?'':';opacity:.55')+'" onclick="verRecientes()">🆕 Creados '+lblRecientes()+' ('+nRec+')</span></div>'+chip;}
   var nDw=base.filter(dwightPendiente).length;
@@ -6077,12 +6084,13 @@ function renderTickets(){
     if(t.reabiertoTs&&t.estado!=='Resuelto'&&!t.respTs)h+='<span class="badge" style="background:var(--am-bg);color:var(--am-tx)" title="Reabierto por el solicitante el '+fechaCorta(t.reabiertoTs)+'">🔄 Reabierto</span>';
     if(t.cierreAuto&&t.estado!=='Resuelto'&&t.respTs&&!t.esperaDesde)h+='<span class="badge" title="Se cierra automáticamente si el solicitante no escribe">🗓 Cierre auto '+fmtDate(String(t.cierreAuto).split('T')[0])+'</span>';
     if(t.pm&&currentUser.perfil==='Admin')h+='<span class="badge" style="background:var(--am-bg);color:var(--am-tx)">📊 Management</span>';
+    if(t.verif&&t.estado!=='Resuelto')h+='<span class="badge" style="background:var(--bl-bg);color:var(--bl)">🔎 En verificación</span>';
     h+=prioBadge(t);
     if(cat)h+='<span class="badge" style="background:'+col+'1A;color:'+col+'">'+escHtml(cat)+'</span>';
     var pz=paisTicket(t);if(pz)h+='<span class="badge">'+({AR:'🇦🇷 AR',UY:'🇺🇾 UY',PY:'🇵🇾 PY',Regional:'🌎 Regional'}[pz]||escHtml(pz))+'</span>';
     h+='</div>';
     h+='<div style="font-size:14px;font-weight:600;margin-bottom:2px">'+t.asunto+'</div>';
-    h+='<div style="font-size:12px;color:var(--tx2)">De <b>'+escHtml(nombreSolicitante(t))+'</b>'+(sector?' · '+escHtml(sector):'')+' → '+escHtml(respNames[t.resp]||t.resp)+(t.deadline?' · 🎯 Estimado '+fmtDate(t.deadline):'')+' · '+(dias<=0?'creado hoy':'hace '+dias+(dias===1?' día':' días'))+'</div>';
+    h+='<div style="font-size:12px;color:var(--tx2)">De <b>'+escHtml(nombreSolicitante(t))+'</b>'+(sector?' · '+escHtml(sector):'')+' → '+escHtml(respNames[t.resp]||t.resp)+(limiteTk(t)&&!t.venc?' · 🎯 '+escHtml((entPend(t)||{}).t||'Entrega')+' '+fmtDate(t.deadline):'')+' · '+(dias<=0?'creado hoy':'hace '+dias+(dias===1?' día':' días'))+'</div>';
     if(t.venc)h+='<div style="font-size:12px;margin-top:3px;color:var(--rd-tx);font-weight:600">⛔ Vencimiento real: '+fmtDate(t.venc)+(t.vencMotivo?' — '+escHtml(t.vencMotivo):'')+' '+impactoBadge(t)+'</div>';
     if(t.esperaDesde&&t.estado!=='Resuelto')h+='<div style="font-size:12px;margin-top:3px;color:var(--am-tx)">⏸ En espera de '+escHtml(t.esperaDe)+' desde '+fmtDate(t.esperaDesde)+' — la fecha estimada no corre</div>';
     if(t.bloq)h+='<div style="font-size:11px;margin-top:3px;color:var(--am-tx)">⚠️ Requiere: '+t.bloq+'</div>';
@@ -6102,6 +6110,243 @@ function renderTickets(){
     return h;
   }).join('');
 }
+// ─── TEMA ABIERTO + ENTREGAS (30/12/2026) ───────────────────────────────────
+// El tema no tiene fecha de cierre: lo que tiene fecha es cada entrega. La entrega en curso vive en Deadline (así los flujos
+// siguen funcionando) y FechaRespuesta dice cuándo se cumplió. La columna Entregas guarda todas las vueltas y sus prórrogas:
+// [{t:qué, f0:fecha original, f:fecha vigente, fe:cuándo se entregó, mv:[{de,a,ca,mot,q,ts}]}]
+var DIAS_SIN_MOV=15;
+var MOT_FECHA={tercero:'Depende de un tercero',info:'Falta información del solicitante',alcance:'Cambió el pedido',legal:'Demora de Legal'};
+function parseEnts(s){try{var a=JSON.parse(s||'[]');return Array.isArray(a)?a.filter(function(e){return e&&typeof e==='object';}):[];}catch(e){return [];}}
+// Pone las entregas al día con Deadline y FechaRespuesta, que pueden haber cambiado por otra vía (flujos, Dwight, Gestionar)
+function normEnts(guardadas,dl,resp){
+  var a=guardadas.map(function(e){return Object.assign({},e);}), u=a[a.length-1];
+  if(!u||u.fe){
+    if(!resp&&dl)a.push({t:'Respuesta',f0:dl,f:dl});
+    else if(resp&&!u)a.push({t:'Respuesta',f0:dl,f:dl,fe:resp});
+  }else{if(dl)u.f=dl;if(!u.f0)u.f0=u.f||'';if(resp)u.fe=resp;}
+  return a;
+}
+function entPend(t){var u=(t.ents||[])[(t.ents||[]).length-1];return u&&!u.fe?u:null;}
+function parseVerif(s){try{var v=JSON.parse(s||'null');return v&&v.e?v:null;}catch(e){return null;}}
+// Fecha que hoy corre de verdad ('' si ya se entregó, está en espera o no tiene)
+function limiteTk(t){
+  if(t.estado==='Resuelto'||t.respTs)return '';
+  if(t.venc)return t.venc;
+  return t.esperaDesde||t.verif?'':(t.deadline||'');
+}
+// Último movimiento: fechas del ticket y sellos "[dd/mm" del historial (sin año: se toma el más reciente posible)
+function ultMov(t){
+  var k=String(t.respuestaRaw||'').length+'|'+t.respTs+'|'+t.tomadoTs;
+  if(t._um&&t._um.k===k)return t._um.v;
+  var m=[t.creadoTs,t.tomadoTs,t.respTs,t.reabiertoTs].reduce(function(x,s){var n=s?new Date(s).getTime():0;return n>x?n:x;},0), hoy=new Date(), tope=hoy.getTime()+864e5;
+  (String(t.respuestaRaw||'').match(/(^|\n)\[\d\d\/\d\d/g)||[]).forEach(function(s){
+    var x=s.match(/(\d\d)\/(\d\d)/), d=new Date(hoy.getFullYear(),+x[2]-1,+x[1],12);
+    if(d.getTime()>tope)d.setFullYear(d.getFullYear()-1);
+    if(d.getTime()>m)m=d.getTime();
+  });
+  t._um={k:k,v:m};return m;
+}
+function diasSinMov(t){var m=ultMov(t);return m?Math.max(0,Math.floor((Date.now()-m)/864e5)):0;}
+function sinMovimiento(t){return t.estado!=='Resuelto'&&!t.verif&&diasSinMov(t)>=DIAS_SIN_MOV;}
+// Entregas cumplidas en un período, y prórrogas por motivo (para medir)
+function entregasEn(base,desde,hasta){
+  var o=[];base.forEach(function(t){(t.ents||[]).forEach(function(e){if(!e.fe)return;var d=new Date(e.fe);if(d>=desde&&(!hasta||d<hasta))o.push({t:t,e:e,ok:e.f?String(e.fe).split('T')[0]<=e.f:null});});});return o;
+}
+function prorrogasEn(base,desde){
+  var o={legal:0,otros:0};base.forEach(function(t){(t.ents||[]).forEach(function(e){(e.mv||[]).forEach(function(m){if(new Date(m.ts)>=desde)o[m.ca==='legal'?'legal':'otros']++;});});});return o;
+}
+function guardarEnts(a){return JSON.stringify(a.slice(-40));}
+// Cambia (o pone) la fecha de la entrega en curso. Devuelve los campos y la línea de historial; si ya estaba entregado, arranca otra entrega
+function moverFecha(t,nueva,mot,ca,que){
+  var a=(t.ents||[]).map(function(e){return Object.assign({},e);}), u=a[a.length-1], f={Deadline:nueva+'T00:00:00Z'}, linea;
+  if(!u||u.fe){u={t:que||'Próxima entrega',f0:nueva,f:nueva};a.push(u);}
+  else if(u.f&&u.f!==nueva){u.mv=(u.mv||[]).concat([{de:u.f,a:nueva,ca:ca||'',mot:String(mot||'').slice(0,300),q:currentUser.ini,ts:new Date().toISOString()}]);u.f=nueva;linea=lineaReprog(t,nueva,[MOT_FECHA[ca]||'',mot||''].filter(Boolean).join(': '));}
+  else{u.f=nueva;u.f0=u.f0||nueva;if(que)u.t=que;}
+  if(!linea)linea=selloAhora()+' 🎯 Próxima entrega: '+u.t+' · para el '+fmtDate(nueva)+(mot?'. '+mot:'');
+  if(t.respTs)f.FechaRespuesta=null;
+  f.Entregas=guardarEnts(a);
+  return {f:f,linea:linea};
+}
+// Refleja en memoria lo que se acaba de guardar (sirve para el punteo, que no vuelve a leer SharePoint)
+function reflejar(t,f){
+  var M={Deadline:'deadline',FechaRespuesta:'respTs',FechaTomado:'tomadoTs',EsperaDesde:'esperaDesde',EsperaDe:'esperaDe',EsperaTipo:'esperaTipo',DiasEspera:'diasEspera',Respuesta:'respuestaRaw',Estado:'estado'};
+  [t,tickets.find(function(x){return x.id===t.id;})].concat((window.PUN&&PUN.lista||[]).filter(function(x){return x.id===t.id;})).forEach(function(x){
+    if(!x)return;
+    Object.keys(M).forEach(function(k){if(f[k]!==undefined)x[M[k]]=k==='Deadline'&&f[k]?f[k].split('T')[0]:(f[k]||(k==='DiasEspera'?0:''));});
+    if(f.Respuesta!==undefined)x.respuesta=escHtml(f.Respuesta);
+    if(f.Hitos!==undefined)x.hitos=parseHitos(f.Hitos);
+    if(f.Verificacion!==undefined)x.verif=parseVerif(f.Verificacion);
+    if(f.Entregas!==undefined)x.entRaw=parseEnts(f.Entregas);
+    x.ents=normEnts(x.entRaw||[],x.deadline,x.respTs);
+  });
+}
+// Hitos de un ticket complejo: el próximo pendiente con fecha es la entrega en curso
+function camposHitos(t,hs){
+  if(!t.esProyecto||t.venc)return {};
+  var ahora=new Date().toISOString(), a=(t.ents||[]).filter(function(e){return e.fe;}), pr=entPend(t), hubo=false;
+  hs.forEach(function(h){
+    var v=(t.hitos||[]).find(function(x){return x.t===h.t;});
+    if(h.ok&&v&&!v.ok){hubo=true;var ig=pr&&pr.t===h.t;a.push({t:h.t,f0:(ig&&pr.f0)||h.f||'',f:h.f||'',fe:ahora,mv:(ig&&pr.mv)||undefined});}
+    if(!h.ok&&v&&v.ok){for(var i=a.length-1;i>=0;i--)if(a[i].t===h.t){a.splice(i,1);break;}}
+  });
+  var p=hs.find(function(h){return !h.ok&&h.f;}), f={};
+  if(p){a.push({t:p.t,f0:(pr&&pr.t===p.t&&pr.f0)||p.f,f:p.f,mv:(pr&&pr.t===p.t&&pr.mv)||undefined});f.Deadline=p.f+'T00:00:00Z';f.FechaRespuesta=null;}
+  else if(hubo)f.FechaRespuesta=ahora;
+  else if(!t.respTs)f.Deadline=null;
+  f.Entregas=guardarEnts(a);return f;
+}
+// Caja "Fechas" que se ve en el ticket y en el punteo
+function cajaFechas(t,cerrar){
+  if(t.estado==='Resuelto')return '';
+  var p=entPend(t), s=semaforoTicket(t);
+  return '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;border:1px solid var(--brd2);border-radius:var(--rs)"><div style="flex:1;min-width:200px;font-size:13px"><b>'+(t.venc&&!t.respTs?'⛔ Vence el '+fmtDate(t.venc):p&&p.f?'🎯 '+escHtml(p.t)+' · '+fmtDate(p.f):p?'✏️ '+escHtml(p.t)+' · sin fecha':'📂 Tema abierto, sin fecha')+'</b><div style="font-size:12px;color:'+s.col+'">'+s.icon+' '+escHtml(s.lbl)+'</div></div>'
+    +'<button class="btnp" style="font-size:12px;padding:6px 12px" data-tid="'+t.id+'" onclick="'+(cerrar?'closeFormTicket();':'')+'abrirFechas(this.dataset.tid)">🗓️ Entregado, prórroga o espera</button></div>';
+}
+var FX={};
+var FX_OP={ent:['📤','Entregado','Mandé lo que pidieron'],ronda:['🔁','Nueva vuelta','Pidieron cambios'],pro:['🗓️','Prorrogar','No llego a la fecha'],esp:['⏸','En espera','Lo tiene otro']};
+function abrirFechas(tid,op,ex){
+  var t=tickets.find(function(x){return x.id===tid;});if(!t||t.estado==='Resuelto')return;
+  if(VER_COMO||currentUser.perfil==='Lectura'){showToast('En esta vista no se cambian fechas');return;}
+  FX={t:t,op:op||'',ex:ex||null};
+  var ov=document.getElementById('fx-ov');
+  if(!ov){ov=document.createElement('div');ov.id='fx-ov';ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:645;display:flex;align-items:center;justify-content:center;padding:16px';
+    ov.addEventListener('click',function(e){if(e.target===ov)cerrarFechas();});document.body.appendChild(ov);}
+  pintarFechas();ov.style.display='flex';
+}
+function cerrarFechas(){var o=document.getElementById('fx-ov');if(o)o.style.display='none';if(FX.ex)renderTickets();FX={};}
+function pintarFechas(){
+  var t=FX.t, op=FX.op, p=entPend(t), hf=FX.ex, sol=escHtml(primerNombre(nombreSolicitante(t)||'el solicitante'));
+  var inp=function(id,ph,v){return '<input type="text" id="'+id+'" placeholder="'+ph+'" value="'+escHtml(v||'')+'">';};
+  var opc='<span style="color:var(--tx3);font-weight:400">(opcional)</span>';
+  var h='<div style="background:var(--surf);border-radius:14px;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:20px 22px;box-shadow:0 10px 40px rgba(0,0,0,.25)"><div style="font-size:16px;font-weight:700">🗓️ ¿Qué pasó?</div><div style="font-size:12px;color:var(--tx2);margin:2px 0 12px"><span class="mono">'+t.num+'</span> '+t.asunto+'</div>';
+  if(!hf)h+='<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px">'+Object.keys(FX_OP).map(function(k){var o=FX_OP[k],on=op===k,lbl=k==='pro'&&!(p&&p.f)?['Poner fecha','Me pidieron algo para un día']:[o[1],o[2]];
+    if(k==='esp'&&t.esperaDesde)lbl=['Retomar','Ya llegó lo que faltaba'];
+    return '<button type="button" onclick="fxElegir(\''+k+'\')" style="cursor:pointer;font:inherit;color:var(--tx);padding:10px 6px;border-radius:var(--rs);border:2px solid '+(on?'var(--bl)':'var(--brd)')+';background:'+(on?'var(--bl-bg)':'var(--surf)')+'"><div style="font-size:18px">'+o[0]+'</div><div style="font-size:12px;font-weight:700">'+lbl[0]+'</div><div style="font-size:10.5px;color:var(--tx3);line-height:1.25">'+lbl[1]+'</div></button>';}).join('')+'</div>';
+  if(op==='ent'){
+    h+='<div class="field"><label>¿Qué entregaste?</label>'+inp('fx-que','Ej: borrador de adenda',p&&p.t!=='Respuesta'?p.t:'')+'</div>'
+      +'<div class="field"><label>Comentario para '+sol+' '+opc+'</label><textarea id="fx-com" style="min-height:56px"></textarea></div>'
+      +(t.venc&&!t.respTs?'<label style="display:flex;gap:8px;font-size:13px;margin-bottom:12px;cursor:pointer"><input type="checkbox" id="fx-venc" style="width:auto"> Con esto queda cumplido el vencimiento real del '+fmtDate(t.venc)+'</label>':'')
+      +'<div class="field"><label>¿Cómo sigue el tema?</label><select id="fx-sig" onchange="document.getElementById(\'fx-s-esp\').style.display=this.value===\'esp\'?\'block\':\'none\';document.getElementById(\'fx-s-otra\').style.display=this.value===\'otra\'?\'block\':\'none\'"><option value="">Queda abierto, sin fecha</option><option value="esp">Queda en espera de alguien</option>'+(t.venc?'':'<option value="otra">Tengo otra entrega con fecha</option>')+'</select></div>'
+      +'<div id="fx-s-esp" class="field" style="display:none"><label>¿De quién?</label>'+inp('fx-esp','Ej: el locador')+'</div>'
+      +'<div id="fx-s-otra" style="display:none"><div class="field"><label>¿Qué hay que entregar?</label>'+inp('fx-que2','Ej: versión final')+'</div><div class="field"><label>¿Para cuándo?</label><input type="date" id="fx-f2"></div></div>'
+      +(t.email?'<label style="display:flex;gap:8px;font-size:13px;margin-bottom:12px;cursor:pointer"><input type="checkbox" id="fx-mail" checked style="width:auto"> Avisarle a '+sol+' por mail</label>':'');
+  }else if(op==='ronda'){
+    h+='<div class="field"><label>¿Qué hay que hacer ahora?</label>'+inp('fx-que','Ej: cambios que pidió el locador')+'</div>'
+      +(t.venc?'':'<div class="field"><label>¿Para cuándo? '+opc+'</label><input type="date" id="fx-f"></div>')
+      +'<div style="font-size:12px;color:var(--tx3);margin-bottom:12px">No cuenta como prórroga: lo anterior queda cumplido y esto arranca de cero.</div>';
+  }else if(op==='pro'){
+    var act=hf?hf.de:(p&&p.f)||'';
+    if(t.venc&&!hf)h+='<div style="font-size:13px;margin-bottom:12px">⛔ Este ticket tiene un vencimiento real ('+fmtDate(t.venc)+'), que no se prorroga desde acá. Si la otra parte lo extendió, Eduardo lo cambia en ✏️ Gestionar.</div>';
+    else h+=(act?'<div style="font-size:13px;margin-bottom:10px">'+(hf?'Hito “'+escHtml(hf.t)+'”: ':'Fecha actual: ')+'<b>'+fmtDate(act)+'</b></div>':'<div class="field"><label>¿Qué hay que entregar?</label>'+inp('fx-que','Ej: borrador de adenda',p&&p.t!=='Respuesta'?p.t:'')+'</div>')
+      +'<div class="field"><label>'+(act?'Nueva fecha':'¿Para cuándo?')+'</label><input type="date" id="fx-f" value="'+(hf?hf.a:'')+'"></div>'
+      +(act?'<div class="field"><label>¿Por qué?</label><select id="fx-ca"><option value="">Elegí…</option>'+Object.keys(MOT_FECHA).map(function(k){return '<option value="'+k+'">'+MOT_FECHA[k]+'</option>';}).join('')+'</select></div>'
+        +'<div class="field"><label>Contá la razón <span style="color:var(--tx3);font-weight:400">(la ve '+sol+' en su ticket)</span></label><textarea id="fx-mot" style="min-height:56px" placeholder="Ej: falta el informe de dominio, lo pidió el escribano"></textarea></div>'
+        +(hf?'':'<div style="font-size:12px;color:var(--tx3);margin-bottom:12px">¿No sabés cuándo llega? Usá “En espera” y poné la fecha cuando llegue.</div>'):'');
+  }
+  h+='<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">'+(hf||op?'':'<button class="btns" data-tid="'+t.id+'" style="margin-right:auto" onclick="cerrarFechas();abrirCierreRapido(this.dataset.tid)">✅ Cerrar el tema</button>')+'<button class="btns" onclick="cerrarFechas()">Cancelar</button>'+(op&&op!=='esp'&&!(op==='pro'&&t.venc&&!hf)?'<button class="btnp" id="fx-ok" onclick="guardarFechas()">Guardar</button>':'')+'</div></div>';
+  document.getElementById('fx-ov').innerHTML=h;
+}
+function fxElegir(k){
+  if(k==='esp'){var t=FX.t;cerrarFechas();if(t.esperaDesde)retomarTicket(t.id);else abrirEspera(t.id);return;}
+  FX.op=k;pintarFechas();var i=document.querySelector('#fx-ov input,#fx-ov textarea');if(i)i.focus();
+}
+function fechaValida(v){return /^20\d\d-\d\d-\d\d$/.test(v||'');}
+async function guardarFechas(){
+  var t=FX.t, op=FX.op, hf=FX.ex, v=function(i){var e=document.getElementById(i);return e?String(e.value||'').trim():'';}, ck=function(i){var e=document.getElementById(i);return !!(e&&e.checked);};
+  var ahora=new Date().toISOString(), L=[], f={}, msg='', falta='';
+  var ents=function(){return (t.ents||[]).map(function(e){return Object.assign({},e);});};
+  if(!t.tomadoTs){f.FechaTomado=ahora;f.TomadoPor=currentUser.ini;}
+  if(op==='ent'){
+    var que=v('fx-que'), sig=v('fx-sig'), com=v('fx-com'), cumple=!t.venc||t.respTs||ck('fx-venc');
+    if(!que)falta='qué entregaste';else if(sig==='esp'&&!v('fx-esp'))falta='de quién esperás';else if(sig==='otra'&&(!v('fx-que2')||!fechaValida(v('fx-f2'))))falta='qué hay que entregar después y para cuándo';
+    if(falta){alert('Falta indicar '+falta+'.');return;}
+    var a=ents(), u=a[a.length-1];
+    if(u&&!u.fe){u.t=que;u.fe=ahora;}else a.push({t:que,f0:'',f:'',fe:ahora});
+    L.push(selloAhora()+' 📤 Entregado: '+que);L.push(selloAhora()+' 📍 Etapa: Enviado'+(com?' — '+com:''));
+    if(cumple)f.FechaRespuesta=ahora;
+    if(ck('fx-mail'))Object.assign(f,avisoSolicitante(t,'respuesta',que+(com?'\n\n'+com:'')));
+    if(t.esperaDesde){f.EsperaDesde='';f.EsperaDe='';f.EsperaTipo='';f.RecordarEspera=null;}
+    if(sig==='esp'){f.EsperaDesde=todayStr();f.EsperaDe=v('fx-esp');f.EsperaTipo='tercero';f.RecordarEspera=null;L.push(selloAhora()+' ⏸ En espera de '+v('fx-esp'));}
+    if(sig==='otra'){a.push({t:v('fx-que2'),f0:v('fx-f2'),f:v('fx-f2')});f.Deadline=v('fx-f2')+'T00:00:00Z';f.FechaRespuesta=null;L.push(selloAhora()+' 🎯 Próxima entrega: '+v('fx-que2')+' · para el '+fmtDate(v('fx-f2')));}
+    f.Entregas=guardarEnts(a);msg='📤 Entrega registrada'+(ck('fx-mail')?' — le avisamos por mail':'');
+  }else if(op==='ronda'){
+    var qr=v('fx-que'), fr=v('fx-f');if(!qr){alert('Falta indicar qué hay que hacer ahora.');return;}if(fr&&!fechaValida(fr)){alert('Revisá la fecha.');return;}
+    var b=ents(), w=b[b.length-1];if(w&&!w.fe){if(!confirm("¿Lo anterior (“"+w.t+"”) ya lo habías mandado?\n\nAceptar: queda como entregado hoy.\nCancelar: usá Prorrogar para moverle la fecha."))return;w.fe=ahora;}b.push({t:qr,f0:fr,f:fr});
+    L.push(selloAhora()+' 🔁 Nueva vuelta: '+qr+(fr?' · para el '+fmtDate(fr):''));L.push(selloAhora()+' 📍 Etapa: Preparando documento — '+qr);
+    if(t.esperaDesde){f.EsperaDesde='';f.EsperaDe='';f.EsperaTipo='';f.RecordarEspera=null;f.DiasEspera=(t.diasEspera||0)+contarHabiles(t.esperaDesde,todayStr());}
+    if(!t.venc){f.Deadline=fr?fr+'T00:00:00Z':null;f.FechaRespuesta=null;}
+    f.Entregas=guardarEnts(b);msg='🔁 Nueva vuelta registrada';
+  }else if(op==='pro'){
+    var nf=v('fx-f'), act=hf?hf.de:((entPend(t)||{}).f||''), ca=v('fx-ca'), mot=v('fx-mot');
+    if(!fechaValida(nf))falta='la fecha';else if(act&&!ca)falta='el motivo';else if(act&&!mot)falta='la razón, en una línea';else if(!act&&!v('fx-que'))falta='qué hay que entregar';
+    if(falta){alert('Falta indicar '+falta+'.');return;}
+    if(act&&nf===act){alert('Es la misma fecha que ya tenía.');return;}
+    if(hf){
+      var hs=t.hitos.map(function(x){return Object.assign({},x);});hs[hf.i].f=nf;
+      Object.assign(f,camposHitos(t,hs));f.Hitos=JSON.stringify(hs.map(function(x){return {t:x.t,ok:!!x.ok,f:x.f||''};}));
+      if(f.Entregas){var eh=parseEnts(f.Entregas),ue=eh[eh.length-1];if(ue&&!ue.fe&&ue.t===hf.t){ue.mv=(ue.mv||[]).concat([{de:act,a:nf,ca:ca,mot:mot.slice(0,300),q:currentUser.ini,ts:ahora}]);ue.f0=ue.mv[0].de;f.Entregas=guardarEnts(eh);}}
+      L.push(selloAhora()+' 🗓️ Hito “'+hf.t+'”: '+fmtDate(act)+' → '+fmtDate(nf)+'. Motivo: '+MOT_FECHA[ca]+': '+mot);
+    }else{var mf=moverFecha(t,nf,mot,ca,v('fx-que'));Object.assign(f,mf.f);L.push(mf.linea);}
+    msg=act?'🗓️ Prórroga registrada, con el motivo en el historial':'🎯 Fecha registrada';
+  }else return;
+  f.Respuesta=(t.respuestaRaw?t.respuestaRaw+'\n\n':'')+L.join('\n\n');
+  var bt=document.getElementById('fx-ok');bt.disabled=true;bt.textContent='Guardando…';
+  try{
+    await updateListItem(LIST_TICKETS,t.id,f);reflejar(t,f);FX.ex=null;cerrarFechas();
+    var cp=document.getElementById('punteo-fechas');
+    if(cp&&document.getElementById('punteo-ov').style.display!=='none'){cp.innerHTML=cajaFechas(t);var ie=document.getElementById('punteo-etapa');if(ie)ie.value=etapaLegal(t);}
+    else await syncAll();
+    showToast(msg);
+  }catch(e){bt.disabled=false;bt.textContent='Guardar';showToast('Error: '+e.message,true);}
+}
+// Motivo obligatorio cuando se cambia una fecha desde ✏️ Gestionar
+function pedirMotivoFecha(det){
+  var m=prompt('Cambiaste una fecha:\n'+det+'\n\n¿Por qué? Queda en el historial.','');
+  if(m===null||!m.trim())throw new Error('para cambiar una fecha hay que indicar el motivo.');
+  return m.trim();
+}
+// ─── CIERRE SUJETO A VERIFICACIÓN ───────────────────────────────────────────
+// Se le pide a alguien que confirme por mail. El flujo "Legal Hub - Verificación de cierre" lee la respuesta: con el OK cierra
+// el ticket y, si falta algo, lo devuelve con el comentario. Recuerda una vez a los 3 días hábiles; nunca se cierra solo.
+function opcionesVerif(t){
+  var vis={}, o=[], add=function(n,e){e=String(e||'').toLowerCase();if(!/@atis-group\.com$/.test(e)||vis[e]||e===String(currentUser.email||'').toLowerCase())return;vis[e]=1;o.push('<option value="'+escHtml(e)+'" data-n="'+escHtml(n)+'">'+escHtml(n)+'</option>');};
+  add(nombreSolicitante(t),t.email);USERS_LIST.slice().sort(function(a,b){return a.name<b.name?-1:1;}).forEach(function(u){add(u.name,u.email);});
+  return o.join('')+'<option value="__otro">Otra persona de ATIS…</option>';
+}
+function verifToggle(){
+  var on=document.getElementById('cierre-verif').checked;document.getElementById('cierre-verif-wrap').style.display=on?'block':'none';
+  document.getElementById('cierre-verif-otro').style.display=on&&document.getElementById('cierre-verif-quien').value==='__otro'?'block':'none';
+  document.getElementById('cierre-btn').textContent=on?'🔎 Pedir la verificación':'✅ Cerrar';
+}
+function camposVerif(t,com){
+  var s=document.getElementById('cierre-verif-quien'), mail=s.value, nom=s.selectedOptions[0].dataset.n||'';
+  if(mail==='__otro'){mail=document.getElementById('cierre-verif-otro').value.trim().toLowerCase();if(!/^[a-z0-9._-]+@atis-group\.com$/.test(mail)){alert('Escribí un mail de @atis-group.com.');return null;}nom=mail.split('@')[0].split('.').map(rpCap).join(' ');}
+  var yo=legalUser(currentUser.ini)||{}, pide=yo.name||currentUser.name, n1=primerNombre(nom), num=numLimpio(t), marca='[VERIF-'+t.id+']', casilla=adminEmail();
+  var cc=yo.email&&yo.email.toLowerCase()!==casilla.toLowerCase()?'&cc='+encodeURIComponent(yo.email):'';
+  var ml=function(as,cu){return 'mailto:'+casilla+'?subject='+encodeURIComponent(marca+' '+as+' — '+num)+cc+'&body='+encodeURIComponent(cu);};
+  var bot=function(tx,href,col){return '<a href="'+escHtml(href)+'" style="display:inline-block;background:'+col+';color:#fff;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:8px;margin:4px 10px 8px 0">'+tx+'</a>';};
+  var botones={html:'<div style="margin:6px 0 12px">'+bot('✅ Está OK',ml('Está OK','Está OK, se puede cerrar.'),'#15803D')+bot('✋ Falta algo',ml('Falta algo','Falta: '),'#B45309')+'</div>'};
+  var arma=function(tit,intro){return mailHTML(tit,['Hola '+n1+', '+intro,com?citaHTML(com):'',botones,'Se abre un mail ya escrito: solo tocá Enviar. Si falta algo, contanos qué antes de mandarlo.'],'Ver el pedido',linkTicket(t.id),'Aviso automático del Legal Hub.');};
+  var tit='🔎 ¿Podés verificar '+num+'?', av=camposAviso('verificacion',mail,tit+' — '+t.asuntoRaw.slice(0,170)+' '+marca,arma(tit,primerNombre(pide)+' da por terminado “'+t.asuntoRaw+'” y necesita que lo confirmes antes de cerrarlo.'),'',[casilla,yo.email||''].filter(function(x,i,a){return x&&a.indexOf(x)===i;}).join(';'));
+  var ver={n:nom,e:mail,por:currentUser.ini,porMail:yo.email||casilla,ts:new Date().toISOString(),com:com,rec:sumarDiasHabiles(new Date(),3),num:num,asu:t.asuntoRaw,
+    recAs:'🔎 Recordatorio: ¿podés verificar '+num+'? '+marca,recCu:arma('🔎 Recordatorio: '+num,'todavía nos falta tu confirmación para cerrar “'+t.asuntoRaw+'”.')};
+  // Aviso de cierre al solicitante, ya armado para cuando llegue el OK (si verifica el mismo solicitante, no hace falta)
+  if(t.email&&t.email!==mail){var c=avisoSolicitante(t,'cierre',com);ver.cAs=c.AvisoAsunto;ver.cCu=c.AvisoCuerpo;ver.cPa=c.AvisoPara;ver.cRe=c.AvisoCC;}
+  return Object.assign({Verificacion:JSON.stringify(ver),EsperaDesde:'',EsperaDe:'',EsperaTipo:'',RecordarEspera:null,Respuesta:(t.respuestaRaw?t.respuestaRaw+'\n\n':'')+selloAhora()+' 🔎 Se pidió a '+nom+' que verifique antes de cerrar'+(com?': '+com:'')},av);
+}
+function bannerVerif(t){
+  if(!t.verif||t.estado==='Resuelto')return '';
+  var leg=!!legalUser(currentUser.ini)&&!VER_COMO&&currentUser.perfil!=='Lectura';
+  return '<div style="margin:8px 0;padding:10px 12px;border-radius:var(--rs);background:var(--bl-bg);color:var(--bl);font-size:12px">🔎 <b>Esperando que '+escHtml(t.verif.n)+' lo verifique</b> desde el '+fechaCorta(t.verif.ts)+(t.verif.com?'<div style="margin-top:4px;color:var(--tx)">“'+escHtml(t.verif.com)+'”</div>':'')
+    +(leg?'<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btnp" style="font-size:12px;padding:5px 12px" data-tid="'+t.id+'" onclick="event.stopPropagation();closeFormTicket();abrirCierreRapido(this.dataset.tid)">✅ Cerrar igual</button><button class="btns" style="font-size:12px;padding:5px 12px" data-tid="'+t.id+'" onclick="event.stopPropagation();cancelarVerif(this.dataset.tid)">Sigo trabajándolo</button></div>':'')+'</div>';
+}
+async function cancelarVerif(id){
+  var t=tickets.find(function(x){return x.id===id;});if(!t||!t.verif)return;
+  if(!confirm('¿Dejar sin efecto el pedido de verificación a '+t.verif.n+'?\n\nEl ticket sigue abierto. A '+primerNombre(t.verif.n)+' no se le manda ningún mail.'))return;
+  try{await updateListItem(LIST_TICKETS,id,{Verificacion:'',Respuesta:(t.respuestaRaw?t.respuestaRaw+'\n\n':'')+selloAhora()+' 🔎 Se dejó sin efecto la verificación de '+t.verif.n});await syncAll();closeFormTicket();showToast('Sigue abierto, sin verificación pendiente');}
+  catch(e){showToast('Error: '+e.message,true);}
+}
+
 // Botón rápido: registra la devolución (y la toma, si faltaba) sin tener que escribir respuesta
 // Respuestas modelo (textos genéricos; {nombre}, {num} y {deadline} se completan con los datos del ticket)
 var RESPUESTAS_MODELO=[
@@ -6119,7 +6364,7 @@ function aplicarRespuestaModelo(){
   var s=document.getElementById('tk-modelo'), r=RESPUESTAS_MODELO.find(function(x){return x.k===s.value;});if(!r)return;
   var t=tickets.find(function(x){return x.id===editingTicketId;})||{};
   var nombre=String(nombreSolicitante(t)||'').split(' ')[0]||'';
-  var txt=r.txt.replace('{nombre}',nombre).replace(/\{num\}/g,t.num?String(t.num).replace(/&[a-z#0-9]+;/g,''):'tu pedido').replace('{deadline}',t.deadline?fmtDate(t.deadline):'la fecha acordada');
+  var txt=(limiteTk(t)?r.txt:r.txt.replace('y te respondemos antes del {deadline}','y te avisamos apenas haya novedades')).replace('{nombre}',nombre).replace(/\{num\}/g,t.num?String(t.num).replace(/&[a-z#0-9]+;/g,''):'tu pedido').replace('{deadline}',t.deadline?fmtDate(t.deadline):'la fecha acordada');
   var ta=document.getElementById('tk-respuesta');ta.value=ta.value?ta.value+'\n\n'+txt:txt;
   // "Te enviamos" y "resuelto" implican devolución; "resuelto" sugiere cerrar el ticket
   if(r.k==='entregado'||r.k==='cerrado'){var dv=document.getElementById('tk-devuelto');if(!dv.disabled)dv.checked=true;}
@@ -6149,6 +6394,7 @@ function abrirCierreRapido(tid){
     +'<div style="font-size:12px;color:var(--tx2);margin-bottom:12px"><span class="mono">'+t.num+'</span> '+t.asunto+'</div>'
     +(ok?'<div style="font-size:12px;padding:8px 10px;border-radius:var(--rs);background:var(--am-bg);color:var(--am-tx);margin-bottom:12px">Es '+(t.urgenciaRaw==='Crítica'?'crítico':'un ticket con vencimiento real')+': le pedimos el OK a '+escHtml(adm)+'. Cuando lo apruebe, se cierra y le avisamos a '+escHtml(sol)+'.</div>':'')
     +'<div class="field"><label>Comentario final <span style="color:var(--tx3);font-weight:400">(opcional · le llega a '+escHtml(sol)+' por mail'+(ok?' cuando se apruebe':'')+')</span></label><textarea id="cierre-com" style="min-height:70px" placeholder="Ej: Se firmó el contrato y quedó archivado en SharePoint."></textarea></div>'
+    +(ok?'':'<div style="margin-bottom:14px;padding:10px 12px;border:1px solid var(--brd);border-radius:var(--rs)"><label style="display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer;margin:0"><input type="checkbox" id="cierre-verif" style="width:auto" onchange="verifToggle()"> 🔎 <b>Cerrar recién cuando alguien lo verifique</b></label><div id="cierre-verif-wrap" style="display:none;margin-top:10px"><select id="cierre-verif-quien" onchange="verifToggle()">'+opcionesVerif(t)+'</select><input type="email" id="cierre-verif-otro" placeholder="nombre.apellido@atis-group.com" style="display:none;margin-top:8px"><div style="font-size:12px;color:var(--tx3);margin-top:6px">Le llega un mail para confirmar o decir qué falta. Con su OK se cierra; mientras tanto podés cerrarlo vos cuando quieras.</div></div></div>')
     +'<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btns" onclick="document.getElementById(\'cierre-ov\').style.display=\'none\'">Cancelar</button>'
     +'<button class="btnp" id="cierre-btn" data-tid="'+t.id+'" onclick="confirmarCierreRapido(this.dataset.tid,this)">'+(ok?'🔒 Pedir el OK':'✅ Cerrar')+'</button></div></div>';
   ov.style.display='flex';setTimeout(function(){var c=document.getElementById('cierre-com');if(c)c.focus();},50);
@@ -6157,10 +6403,13 @@ async function confirmarCierreRapido(id,btn){
   var t=tickets.find(function(x){return x.id===id;});if(!t)return;
   if(VER_COMO){alert('Estás en vista previa: no se cierra nada.');return;}
   var com=document.getElementById('cierre-com').value.trim(), ahora=new Date().toISOString(), ok=requiereOKCierre(t);
+  var cv=document.getElementById('cierre-verif'), ver=!ok&&cv&&cv.checked?camposVerif(t,com):null;
+  if(!ok&&cv&&cv.checked&&!ver)return;
   btn.disabled=true;btn.textContent='Guardando…';
   var hist=t.respuestaRaw?t.respuestaRaw+'\n\n':'', f={};
   if(!t.tomadoTs){f.FechaTomado=ahora;f.TomadoPor=currentUser.ini;}
-  if(ok){
+  if(ver)Object.assign(f,ver);
+  else if(ok){
     f.CierreSolicitadoPor=currentUser.ini;f.CierreSolicitadoTs=ahora;f.CierreSolicitadoComent=com;
     f.Respuesta=hist+selloAhora()+' 🔒 Pidió cerrar el ticket (requiere OK de '+primerNombre((legalUser(adminIni())||{}).name||'Eduardo')+')'+(com?': '+com:'');
     Object.assign(f,avisoPedidoCierre(t,com));
@@ -6174,8 +6423,8 @@ async function confirmarCierreRapido(id,btn){
     await updateListItem(LIST_TICKETS,id,f);
     document.getElementById('cierre-ov').style.display='none';
     await syncAll();
-    showToast(ok?'🔒 Le pedimos el OK a '+primerNombre((legalUser(adminIni())||{}).name||'Eduardo')+' para cerrarlo':'✅ Cerrado'+(t.email?' — le avisamos a '+primerNombre(nombreSolicitante(t))+' por mail':''),false,4500);
-  }catch(e){btn.disabled=false;btn.textContent=ok?'🔒 Pedir el OK':'✅ Cerrar';showToast('Error: '+e.message,true);}
+    showToast(ver?'🔎 Le pedimos a '+parseVerif(ver.Verificacion).n+' que lo verifique':ok?'🔒 Le pedimos el OK a '+primerNombre((legalUser(adminIni())||{}).name||'Eduardo')+' para cerrarlo':'✅ Cerrado'+(t.email?' — le avisamos a '+primerNombre(nombreSolicitante(t))+' por mail':''),false,4500);
+  }catch(e){btn.disabled=false;btn.textContent=ok?'🔒 Pedir el OK':ver?'🔎 Pedir la verificación':'✅ Cerrar';showToast('Error: '+e.message,true);}
 }
 // Panel superior de Tickets: "cómo estamos" (solo Legal/Admin). Todo es clickeable y filtra la lista.
 // Tramo de vencimiento: solo aplica a lo que todavía no respondimos (nuevo o tomado)
@@ -6183,12 +6432,12 @@ function vencBucket(t){
   var et=etapaTicket(t);if(et==='respondido'||et==='cerrado')return '';
   // Con vencimiento real se sigue solo contra esa fecha (lo que vence, vence, aunque esté en espera)
   if(t.venc){var dv=daysTo(t.venc);if(dv<0)return 'vencido';if(dv===0)return 'hoy';if(dv===1)return 'manana';if(dv<=7)return 'semana';return 'mas';}
-  if(t.esperaDesde)return 'espera';
+  if(t.esperaDesde||t.verif)return 'espera';
   var d=daysTo(t.deadline);
   if(d===null)return 'sin';if(d<0)return 'atrasado';if(d===0)return 'hoy';if(d===1)return 'manana';if(d<=7)return 'semana';return 'mas';
 }
 function diasDesde(ts){return ts?Math.floor((new Date()-new Date(ts))/86400000):0;}
-function esEstancado(t){return etapaTicket(t)==='tomado'&&diasDesde(t.tomadoTs)>3;}
+function esEstancado(t){return sinMovimiento(t);}
 function esSinTomarViejo(t){return etapaTicket(t)==='nuevo'&&diasDesde(t.creadoTs)>2;}
 // Aplica un filtro desde el tablero y baja a la lista
 function filtrarTk(o){
@@ -6212,8 +6461,8 @@ function renderTicketPanel(base,puedeGestionar){
   var venc=sinResp.filter(function(t){return vencBucket(t)==='vencido';});
   var estanc=base.filter(esEstancado), sinTomarViejo=base.filter(esSinTomarViejo), n48=base.filter(esReciente48).length;
   // Cumplidos en plazo (últimos 30 días) y tiempo de respuesta
-  var cumpl=base.filter(function(t){var fin=t.respTs||(t.estado==='Resuelto'?t.cierreTs:'');return fin&&t.deadline&&new Date(fin)>=hace30;});
-  var enPlazo=cumpl.filter(function(t){return (t.respTs||t.cierreTs).split('T')[0]<=t.deadline;}).length;
+  var cumpl=entregasEn(base,hace30).filter(function(x){return x.ok!==null;}), pr30=prorrogasEn(base,hace30);
+  var enPlazo=cumpl.filter(function(x){return x.ok;}).length;
   var pct=cumpl.length?Math.round(enPlazo*100/cumpl.length):null;
   var conResp=base.filter(function(t){return t.respTs&&t.creadoTs&&new Date(t.respTs)>=hace30;});
   var prom=conResp.length?Math.round(conResp.reduce(function(s,t){return s+Math.max(0,(new Date(t.respTs)-new Date(t.creadoTs))/86400000);},0)/conResp.length*10)/10:null;
@@ -6222,8 +6471,8 @@ function renderTicketPanel(base,puedeGestionar){
     tile('Sin respuesta todavía',sinResp.length,por.nuevo.length+' sin empezar · '+por.tomado.length+' tomados'+(sinTomarViejo.length?' · '+sinTomarViejo.length+' sin tomar hace +2 días':''),'',"filtrarTk({etapa:'nuevo'})")+
     tile('🆕 Creados en 48 h hábiles',n48,n48?'Desde el '+fmtCorte48()+' · todos los estados':'Nada nuevo',n48?'b':'',"filtrarTk({todos:true,extra:'h48'})")+
     tile('⛔ Vencimientos reales vencidos',venc.length,venc.length?'Tocá para verlos':'Ninguno vencido 🎉',venc.length?'d':'',"filtrarTk({venc:'vencido'})")+
-    tile('⏸ Estancados',estanc.length,'Tomados hace más de 3 días sin devolución',estanc.length?'w':'',"filtrarTk({extra:'estancado'})")+
-    tile('✔️ Cumplidos en plazo',pct===null?'—':pct+'%',(pct===null?'Sin datos de 30 días':enPlazo+' de '+cumpl.length+' en 30 días')+(prom!==null?' · respuesta promedio '+String(prom).replace('.',',')+(prom===1?' día':' días'):''),pct!==null&&pct<70?'w':'',"filtrarTk({etapa:'respondido'})");
+    tile('🐢 Sin movimiento',estanc.length,'Más de '+DIAS_SIN_MOV+' días sin novedades',estanc.length?'w':'',"filtrarTk({extra:'estancado'})")+
+    tile('✔️ Entregas en plazo',pct===null?'—':pct+'%',(pct===null?'Sin datos de 30 días':enPlazo+' de '+cumpl.length+' en 30 días')+(prom!==null?' · respuesta promedio '+String(prom).replace('.',',')+(prom===1?' día':' días'):'')+(pr30.legal+pr30.otros?' · prórrogas: '+pr30.otros+' por otros, '+pr30.legal+' nuestras':''),pct!==null&&pct<70?'w':'',"filtrarTk({etapa:'respondido'})");
 
   // 1) Etapas: barra segmentada proporcional + etiquetas con cantidad
   var seg=[
@@ -6267,8 +6516,8 @@ function renderTicketPanel(base,puedeGestionar){
       +celda(c(esEstancado),"{extra:'estancado',resp:"+r+"}",true)
       +'</tr>';
   }).join('');
-  document.getElementById('tk-por-resp').innerHTML='<table class="dtable"><thead><tr><th></th><th style="text-align:center">Sin empezar</th><th style="text-align:center">Tomados</th><th style="text-align:center">🔴 Vencidos</th><th style="text-align:center">Vencen ≤7 días</th><th style="text-align:center">⏸ Estancados</th></tr></thead><tbody>'+filas+'</tbody></table>'
-    +'<div style="font-size:11px;color:var(--tx3);margin-top:8px">Vencidos y por vencer cuentan solo lo que todavía no respondimos. Estancado = tomado hace más de 3 días sin devolución.</div>';
+  document.getElementById('tk-por-resp').innerHTML='<table class="dtable"><thead><tr><th></th><th style="text-align:center">Sin empezar</th><th style="text-align:center">Tomados</th><th style="text-align:center">🔴 Vencidos</th><th style="text-align:center">Vencen ≤7 días</th><th style="text-align:center">🐢 Sin movimiento</th></tr></thead><tbody>'+filas+'</tbody></table>'
+    +'<div style="font-size:11px;color:var(--tx3);margin-top:8px">Vencidos y por vencer cuentan solo lo que todavía no respondimos. Sin movimiento = más de 15 días sin novedades.</div>';
 }
 
 // ─── SEMANAS: seguimiento semanal de tickets y track record ─────────────────
@@ -6303,9 +6552,9 @@ function calcSemana(base,lunes){
   var abiertos=base.filter(function(t){return abiertoEn(t,corte);});
   var sinResp=abiertos.filter(function(t){var e=etapaEn(t,corte);return e==='nuevo'||e==='tomado';});
   var corteDia=corte.toISOString().split('T')[0];
-  var resp=base.filter(function(t){return en(t.respTs);});
-  var respDl=resp.filter(function(t){return t.deadline;});
-  var enPlazo=respDl.filter(function(t){return t.respTs.split('T')[0]<=t.deadline;}).length;
+  var resp=entregasEn(base,lunes,fin);
+  var respDl=resp.filter(function(x){return x.ok!==null;});
+  var enPlazo=respDl.filter(function(x){return x.ok;}).length;
   return {
     abiertos:abiertos.length,
     nuevos:base.filter(function(t){return en(t.creadoTs);}).length,
@@ -6442,7 +6691,7 @@ function eventosCalendario(){
   var ev=[], sc=currentUser.scope||['AR','UY','PY'], enScope=function(p){return !p||p==='Global'||sc.indexOf(p)>=0;};
   var add=function(tipo,fecha,titulo,sub,extra){if(fecha)ev.push(Object.assign({tipo:tipo,fecha:String(fecha).split('T')[0],titulo:String(titulo||'—'),sub:String(sub||'')},extra||{}));};
   vTemas().filter(function(t){return t.estado!=='Cerrado';}).forEach(function(t){add('tema',t.dead,t.tit,(rpNombre(t.resp))+(t.cli?' · '+t.cli:''),{pend:true});});
-  ticketsVisibles().filter(function(t){var e=etapaTicket(t);return e==='nuevo'||e==='tomado';}).forEach(function(t){add('ticket',t.deadline,t.asuntoRaw,'Ticket '+t.num+' · '+rpNombre(t.resp),{pend:true});});
+  ticketsVisibles().filter(function(t){var e=etapaTicket(t);return e==='nuevo'||e==='tomado';}).forEach(function(t){add('ticket',t.venc?'':limiteTk(t),t.asuntoRaw,'Ticket '+t.num+' · '+rpNombre(t.resp),{pend:true});});
   ticketsVisibles().filter(function(t){return t.venc&&t.estado!=='Resuelto';}).forEach(function(t){add('vreal',t.venc,'⛔ '+t.asuntoRaw,'Ticket '+t.num+(t.vencMotivo?' · '+t.vencMotivo:'')+(t.vencImpacto?' · impacto '+t.vencImpacto.toLowerCase():''),{pend:true});});
   fechas.filter(function(f){return enScope(f.pais);}).forEach(function(f){add('fecha',f.fecha,f.desc,(f.cat||'')+(f.pais?' · '+f.pais:''));});
   poderes.filter(function(p){return enScope(p.pais);}).forEach(function(p){add('poder',p.fechaVen,'Vence poder: '+p.apoderado,(p.tipo||'')+(p.pais?' · '+p.pais:''),{pend:true});});
@@ -6618,7 +6867,7 @@ function gestionarTicket(id){
     +'<div style="font-size:11px;color:var(--tx2)">De: '+t.remitente+(t.deadline?' · 🎯 Estimado: '+fmtDate(t.deadline):'')+(t.venc?' · <b style="color:var(--rd-tx)">⛔ Vence: '+fmtDate(t.venc)+'</b>':'')+'</div>'
     +(t.cuerpo?'<div style="font-size:11px;color:var(--tx3);margin-top:4px;white-space:pre-wrap">'+t.cuerpo+'</div>':'');
   // Timeline + botón "Tomar ticket" si Legal todavía no lo tomó
-  header.insertAdjacentHTML('beforeend',bannerPedidoCierre(t));
+  header.insertAdjacentHTML('beforeend',bannerPedidoCierre(t)+bannerVerif(t));
   if(currentUser.perfil==='Admin'&&!SIMULA&&!VER_COMO&&t.resp&&t.resp!==currentUser.ini&&t.estado!=='Resuelto')header.insertAdjacentHTML('beforeend','<div style="margin-top:8px"><button class="btns" style="font-size:12px;border-color:#7C3AED;color:#7C3AED" data-tid="'+t.id+'" onclick="pedirEstadoTicket(this.dataset.tid)">'+dwightAv(16)+'Pedir estado (Dwight) a '+escHtml(vacNombre(t.resp))+'</button></div>');
   header.insertAdjacentHTML('beforeend','<div id="tk-correos" data-tid="'+t.id+'">'+correosHTML(t)+'</div>');seguirBusquedaCorreos(t);
   if(t.delegadoDe&&t.estado!=='Resuelto')header.insertAdjacentHTML('beforeend','<div style="margin-top:8px;padding:10px 12px;border-radius:var(--rs);background:var(--bl-bg);color:var(--bl);font-size:12px">🏖️ '+(String(t.planVac).split('|')[0]==='urgente'?'Llegó como <b>urgente</b> porque '+escHtml(vacNombre(t.delegadoDe))+' está de vacaciones':'Te lo delegó <b>'+escHtml(vacNombre(t.delegadoDe))+'</b>'+(t.delegadoTs?' el '+fmtDateTime(t.delegadoTs):''))+(t.notaDeleg?'<div style="margin-top:4px;color:var(--tx)">“'+escHtml(t.notaDeleg)+'”</div><div style="font-size:10px;color:var(--tx3);margin-top:2px">🔒 Comentario interno, el solicitante no lo ve</div>':'')+'</div>');
@@ -6697,6 +6946,13 @@ async function guardarGestionTicket(){
       }
     }
     if(estado!=='Resuelto'&&t.estado==='Resuelto')hist=(hist?hist+'\n\n':'')+selloC+' ↩️ Reabierto por Legal';
+    // Todo cambio de una fecha que ya existía lleva motivo y queda en el historial
+    var cambF=[], cf1=function(n,a,b){if(a&&a!==b)cambF.push(n+': '+fmtDate(a)+' → '+(b?fmtDate(b):'sin fecha'));}, dlN=t.deadline;
+    if(esAdmin&&estado!=='Resuelto'){dlN=document.getElementById('tk-deadline-edit').value;if(!t.respTs)cf1('Fecha estimada',t.deadline,dlN);cf1('Vencimiento real',t.venc,document.getElementById('tka-venc').value);}
+    if(estado!=='Resuelto')(t.hitos||[]).forEach(function(h){var n=HITOS_EDIT.find(function(x){return x.t===h.t;});if(n&&!h.ok&&!n.ok)cf1('Hito “'+h.t+'”',h.f,n.f||'');});
+    if(cambF.length){var motF=pedirMotivoFecha(cambF.join('\n'));
+      if(!t.respTs&&t.deadline&&dlN&&dlN!==t.deadline){var mfg=moverFecha(t,dlN,motF,'');hist=(hist?hist+'\n\n':'')+mfg.linea;fields.Entregas=mfg.f.Entregas;cambF.shift();}
+      if(cambF.length)hist=(hist?hist+'\n\n':'')+selloAhora()+' 🗓️ '+cambF.join(' · ')+'. Motivo: '+motF;}
     if(hist!==(t.respuestaRaw||''))fields.Respuesta=hist;
     // Edición completa de datos (solo Admin)
     if(esAdmin){
@@ -6722,13 +6978,12 @@ async function guardarGestionTicket(){
     if(estado==='Resuelto'&&t.estado!=='Resuelto')fields.FechaCierre=ahora;
     if(estado!=='Resuelto'&&t.estado==='Resuelto')fields.FechaCierre=null;
     // Deadline: solo Admin
-    if(esAdmin){var dl=document.getElementById('tk-deadline-edit').value;if(dl!==(t.deadline||'')){fields.Deadline=dl?dl+'T00:00:00Z':null;
-      if(t.deadline&&dl&&fields.VencimientoReal===undefined){var hb=fields.Respuesta!==undefined?fields.Respuesta:(t.respuestaRaw||'');fields.Respuesta=(hb?hb+'\n\n':'')+lineaReprog(t,dl,'');}}}
+    if(esAdmin){var dl=document.getElementById('tk-deadline-edit').value;if(dl!==(t.deadline||''))fields.Deadline=dl?dl+'T00:00:00Z':null;}
     // Proyecto y etapas
     var esProy=document.getElementById('tk-es-proyecto').checked;
     if(esProy!==!!t.esProyecto)fields.EsProyecto=esProy;
     var hitosNuevos=JSON.stringify(HITOS_EDIT.filter(function(h){return String(h.t||'').trim();}).map(function(h){return {t:String(h.t).trim(),ok:!!h.ok,f:h.f||''};}));
-    if(hitosNuevos!==JSON.stringify((t.hitos||[]).map(function(h){return {t:h.t,ok:!!h.ok,f:h.f||''};})))fields.Hitos=hitosNuevos;
+    if(hitosNuevos!==JSON.stringify((t.hitos||[]).map(function(h){return {t:h.t,ok:!!h.ok,f:h.f||''};}))){var chg=esProy&&t.esProyecto&&estado!=='Resuelto'?camposHitos(t,JSON.parse(hitosNuevos)):{};if(fields.Deadline===undefined&&fields.FechaRespuesta===undefined)Object.assign(fields,chg);fields.Hitos=hitosNuevos;}
     var paisN=document.getElementById('tk-pais-edit').value;if(paisN!==(t.pais||''))fields.Pais=paisN;
     // Reunión de management
     var pm=document.getElementById('tk-pm').checked;
@@ -6832,7 +7087,8 @@ async function submitTicket(){
     var sitio=document.getElementById('tk-sitio').value.trim();
     // Sin fecha: plazo automático según prioridad (Crítica hoy, Alta 2, Media 5, Baja 10 días hábiles)
     // Con vencimiento real no hay fecha estimada: se sigue contra el vencimiento
-    var deadline=vencReal?'':(urgencia==='Crítica'?todayStr():(document.getElementById('tk-deadline').value||deadlinePorPrioridad(urgencia)));
+    var deadline=vencReal?'':(urgencia==='Crítica'?todayStr():document.getElementById('tk-deadline').value);
+    if(!deadline&&!vencReal&&TK_TIPO_NUEVO==='complejo'){var hf0=HITOS_EDIT.find(function(h){return String(h.t||'').trim()&&!h.ok&&h.f;});if(hf0)deadline=hf0.f;}
     var asuntoFull=(cat?cat+' — ':'')+(sitio?sitio+' — ':'')+asunto;
     var fields={
       Title:asuntoFull.substring(0,255),
@@ -7461,8 +7717,8 @@ function armarSlidesPant(){
 
   // 7. Atrasados y estancados
   var ojo=atras.concat(estanc.filter(function(t){return atras.indexOf(t)<0;}));
-  if(ojo.length)S.push({titulo:'Atención',html:pantTit('⏰ Atrasados y estancados','Pasaron la fecha estimada o están tomados hace más de 3 días sin devolución')+pantLista(ojo,8,function(t){
-    var lbl=atras.indexOf(t)>=0?'⏰ '+pantDias(daysTo(t.deadline)):'🐢 '+diasDesde(t.tomadoTs)+' días tomado';
+  if(ojo.length)S.push({titulo:'Atención',html:pantTit('⏰ Atrasados y sin movimiento','Pasó la fecha de una entrega o llevan más de 15 días sin novedades')+pantLista(ojo,8,function(t){
+    var lbl=atras.indexOf(t)>=0?'⏰ '+pantDias(daysTo(t.deadline)):'🐢 '+diasSinMov(t)+' días sin novedades';
     return pantFila(lbl,t.asunto,pantRespNom(t.resp)+(paisTicket(t)?' · '+paisTicket(t):''),'#C2410C','pantTicket(\x27'+t.id+'\x27)');})});
 
   // 8. Nuevos sin tomar
@@ -7656,7 +7912,7 @@ function avisosCircuito(ini){
   var mios=tickets.filter(function(t){return t.resp===ini&&t.estado!=='Resuelto';});
   return {
     sinTomar:mios.filter(function(t){return etapaTicket(t)==='nuevo'&&t.creadoTs&&contarHabiles(String(t.creadoTs).split('T')[0],hoy)>=1;}),
-    sinCerrar:mios.filter(function(t){return etapaTicket(t)==='respondido'&&!t.esperaDesde&&contarHabiles(String(t.respTs).split('T')[0],hoy)>5;}),
+    sinCerrar:mios.filter(sinMovimiento),
     reabiertos:mios.filter(function(t){return t.reabiertoTs&&etapaTicket(t)!=='respondido';}),
     esperaSol:mios.filter(function(t){return t.esperaDesde&&t.esperaTipo==='sol'&&contarHabiles(String(t.esperaDesde).split('T')[0],hoy)>=3;})
   };
@@ -7895,12 +8151,12 @@ async function piaAplicarCambios(){
   if(sel.decision_requerida!=null){f.DecisionRequerida=sel.decision_requerida;hecho.push('decisión requerida');}
   if(sel.espera){var de=sel.espera.de,q=sel.espera.tipo;f.EsperaDesde=todayStr();f.EsperaDe=de;f.EsperaTipo=q;f.RecordarEspera=q==='sol'?sumarDiasHabiles(new Date(),3)+'T00:00:00Z':null;f.CierreAuto=null;
     f.Respuesta=(t.respuestaRaw?t.respuestaRaw+'\n\n':'')+selloAhora()+' ⏸ En espera de '+de+' (punteo)';if(!t.tomadoTs&&!f.FechaTomado){f.FechaTomado=ahora;f.TomadoPor=t.resp;}hecho.push('en espera de '+de);}
-  if(sel.nueva_fecha_estimada){f.Deadline=sel.nueva_fecha_estimada+'T00:00:00Z';hecho.push('fecha estimada '+fmtDate(sel.nueva_fecha_estimada));}
+  if(sel.nueva_fecha_estimada){var mfp=moverFecha(t,sel.nueva_fecha_estimada,sel.novedad||'acordado en el punteo con Dwight','');Object.assign(f,mfp.f);f.Respuesta=(f.Respuesta||t.respuestaRaw?(f.Respuesta||t.respuestaRaw)+'\n\n':'')+mfp.linea;hecho.push('fecha estimada '+fmtDate(sel.nueva_fecha_estimada));}
   if(sel.devuelto){f.FechaRespuesta=ahora;f.CierreAuto=fechaCierreAuto(t);if(!t.tomadoTs&&!f.FechaTomado){f.FechaTomado=ahora;f.TomadoPor=t.resp;}Object.assign(f,avisoSolicitante(t,'respuesta','',f.CierreAuto));hecho.push('devuelto');}
   try{
     if(Object.keys(f).length){await updateListItem(LIST_TICKETS,t.id,f);
       if(f.FechaTomado)t.tomadoTs=f.FechaTomado;if(f.Novedad!=null)t.nov=f.Novedad;if(f.ProximoPaso!=null)t.prox=f.ProximoPaso;if(f.DecisionRequerida!=null)t.dec=f.DecisionRequerida;
-      if(f.EsperaDesde){t.esperaDesde=f.EsperaDesde;t.esperaDe=f.EsperaDe;t.esperaTipo=f.EsperaTipo;}if(f.Respuesta)t.respuestaRaw=f.Respuesta;if(f.Deadline)t.deadline=sel.nueva_fecha_estimada;if(f.FechaRespuesta)t.respTs=f.FechaRespuesta;}
+      if(f.EsperaDesde){t.esperaDesde=f.EsperaDesde;t.esperaDe=f.EsperaDe;t.esperaTipo=f.EsperaTipo;}reflejar(t,f);}
     try{localStorage.setItem(piaClaveApl(t.id,p.n),'si');}catch(e){}
     delete PIA.camb[t.id];
     (PIA.chat[t.id]=PIA.chat[t.id]||[]).push({de:'ia',txt:'✔ Listo, actualicé el ticket'+(hecho.length?': '+hecho.join(', '):'')+'.'});
@@ -8094,7 +8350,7 @@ var DIARIO_PERSONAS=['CS','ST'], DIARIO_INICIO={ST:'2026-12-22'}, DIARIO_SALTEAR
 var DIA={};
 function diarioAplica(ini){return DIARIO_PERSONAS.indexOf(ini)>=0;}
 function diarioHoyToca(){var d=new Date().getDay();return d>0&&d<6&&DIARIO_SALTEAR.indexOf(d)<0;}
-function diarioFecha(t){return t.venc||t.deadline||'';}
+function diarioFecha(t){return limiteTk(t);}
 // ¿Tenía algún ticket abierto ese día? (sin tickets no hay nada que actualizar y no cuenta como falta)
 function diarioTenia(ini,k){return tickets.some(function(t){return t.resp===ini&&String(t.fecha||'').slice(0,10)<=k&&(t.estado!=='Resuelto'||String(t.cierreTs||'').slice(0,10)>=k);});}
 function diarioTickets(ini){
@@ -8180,6 +8436,8 @@ async function diarioEnviar(){
   if(faltan.length&&!confirm('Quedan '+faltan.length+' sin responder. ¿Enviar igual?'))return;
   var sinTxt=DIA.tickets.filter(function(t){var r=DIA.r[t.id];return r.av&&r.av!=='no'&&!r.txt.trim();});
   if(sinTxt.length){alert('Falta la línea de "qué se hizo" en: '+sinTxt.map(function(t){return numLimpio(t);}).join(', '));return;}
+  var sinMot=DIA.tickets.filter(function(t){var r=DIA.r[t.id];return r.av&&r.fecha&&r.fecha!==(t.deadline||'')&&!r.txt.trim();});
+  if(sinMot.length){alert('Cambiaste la fecha sin contar por qué en: '+sinMot.map(function(t){return numLimpio(t);}).join(', '));return;}
   piaEspera('Guardando…');
   var m=diarioMetrActual(), c={n:0,av:0,sa:0,es:0,rep:0,et:0}, items=[], ahora=new Date().toISOString(), err=0;
   for(var i=0;i<DIA.tickets.length;i++){
@@ -8189,11 +8447,11 @@ async function diarioEnviar(){
     var f={};
     if(r.av==='si'){c.av++;f.Novedad=r.txt.trim();}else if(r.av==='no')c.sa++;else c.es++;
     if(r.et!==etapaLegal(t)){hist+='\n\n'+selloAhora()+' 📍 Etapa: '+ETAPAS_LEGAL[r.et];c.et++;}
-    if(r.fecha&&r.fecha!==(t.deadline||'')&&!t.venc){t.respuestaRaw=hist;hist+='\n\n'+lineaReprog(t,r.fecha,r.txt.trim());f.Deadline=r.fecha+'T00:00:00Z';c.rep++;}
+    if(r.fecha&&r.fecha!==(t.deadline||'')&&!t.venc){t.respuestaRaw=hist;var mfd=moverFecha(t,r.fecha,r.txt.trim(),'');hist+='\n\n'+mfd.linea;Object.assign(f,mfd.f);c.rep++;}
     if(r.av==='esp'&&r.esp.trim()&&!t.esperaDesde){var de=r.esp.trim();f.EsperaDesde=todayStr();f.EsperaDe=de;f.EsperaTipo='tercero';f.CierreAuto=null;hist+='\n\n'+selloAhora()+' ⏸ En espera de '+de;}
     if(!t.tomadoTs){f.FechaTomado=ahora;f.TomadoPor=t.resp;}
     f.Respuesta=hist;
-    try{await updateListItem(LIST_TICKETS,t.id,f);t.respuestaRaw=hist;t.respuesta=escHtml(hist);if(f.Novedad)t.nov=f.Novedad;if(f.Deadline)t.deadline=r.fecha;if(f.EsperaDesde){t.esperaDesde=f.EsperaDesde;t.esperaDe=f.EsperaDe;}if(f.FechaTomado)t.tomadoTs=ahora;}
+    try{await updateListItem(LIST_TICKETS,t.id,f);t.respuestaRaw=hist;t.respuesta=escHtml(hist);if(f.Novedad)t.nov=f.Novedad;reflejar(t,f);}
     catch(e){err++;console.warn('diario',e);}
     if(r.av!=='no'||r.txt.trim())items.push({tid:String(t.id),num:numLimpio(t),asunto:t.asuntoRaw,solicitante:nombreSolicitante(t),respuesta:lbl,etapa:ETAPAS_LEGAL[r.et],que_se_hizo:r.txt.trim(),nueva_fecha:r.fecha||'',fecha_estimada:t.deadline||'',vencimiento_real:t.venc||'',proximo_paso_actual:t.prox||'',historial_visible_solicitante:histSolicitante(t.respuestaRaw).slice(-1200)});
   }
@@ -8551,7 +8809,7 @@ function renderAvisosLegal(){
   add('reab','🔄',a.reabiertos.length,'reabiertos','var(--rd-tx)',filas(a.reabiertos,function(t){return fila(t,'🔄 Reabierto','var(--rd-tx)');}),true);
   add('sintomar','📥',a.sinTomar.length,'sin tomar','#C2410C',filas(a.sinTomar,function(t){return fila(t,'📥 Hace '+contarHabiles(String(t.creadoTs).split('T')[0],todayStr())+' día(s) háb.','#C2410C');}));
   add('espera','⏸',a.esperaSol.length,'esperando a otros','var(--am-tx)',filas(a.esperaSol,function(t){return fila(t,'⏸ '+escHtml(t.esperaDe)+' · '+contarHabiles(String(t.esperaDesde).split('T')[0],todayStr())+' días háb.','var(--am-tx)');}));
-  add('sincerrar','📤',a.sinCerrar.length,'devueltos sin cerrar','var(--am-tx)',filas(a.sinCerrar,function(t){return fila(t,'📤 Devuelto, sin cerrar','var(--am-tx)');}));
+  add('sincerrar','🐢',a.sinCerrar.length,'sin movimiento +15 días','var(--am-tx)',filas(a.sinCerrar,function(t){return fila(t,'🐢 '+diasSinMov(t)+' días','var(--am-tx)');}));
   var dv=avisosVacTickets();add('deleg','🏖️',dv.length,'por vacaciones','var(--bl)',filas(dv,function(t){var p=String(t.planVac).split('|')[0];return fila(t,p==='urgente'?'🏖️ Urgente ('+escHtml(vacNombre(t.delegadoDe))+')':'🏖️ Delegado por '+escHtml(vacNombre(t.delegadoDe)),'var(--bl)');}));
   var vh=vacAvisosHTML();add('vac','🏖️',null,'Vacaciones del equipo','var(--bl)',vh);
   var rp=resumenesPIAHTML();add('resum','🤖',(PIA_RESUMENES||[]).length||null,'resúmenes de punteo','#7C3AED',rp);
