@@ -1542,7 +1542,7 @@ async function refrescarTicketsSolo(){
 // ─── ACTUALIZACIÓN AUTOMÁTICA DEL HUB ───────────────────────────────────────
 // HUB_BUILD cambia en cada publicación. Si el que está en GitHub es distinto, se recarga la página
 // (si hay algo a medio cargar, espera; el modo pantalla se vuelve a abrir solo).
-var HUB_BUILD='20261229-3';
+var HUB_BUILD='20261230-1';
 var VERSION_NUEVA=false;
 async function buscarVersionNueva(){
   try{
@@ -1764,7 +1764,7 @@ function applyReadOnly(){
   var st=document.createElement('style');
   st.textContent='.btnedit,.btnrd,.acbtn,#tb-act>*{display:none!important}';
   document.head.appendChild(st);
-  var re=/^(guardarPunteo|marcarPMPunteo|cambiarEtapa|editarResumen|anotarTicket|tomarTicket|marcarDevolucion|abrirEspera|retomarTicket|abrirCierreRapido|confirmarDwight|corregirDwight|unificarDuplicado|toggleHito|fechaHito|openFormTicket|openForm|edit|save|askDelete|socAutDelete|socAccDelete|cerrarTema|reabrirTema|cambiarEstado|gestionarTicket|guardarGestion|submitTicket|removeFechaDetail|confirmDelete)/;
+  var re=/^(guardarPunteo|marcarPMPunteo|cambiarRespPunteo|cambiarEtapa|editarResumen|anotarTicket|tomarTicket|marcarDevolucion|abrirEspera|retomarTicket|abrirCierreRapido|confirmarDwight|corregirDwight|unificarDuplicado|toggleHito|fechaHito|openFormTicket|openForm|edit|save|askDelete|socAutDelete|socAccDelete|cerrarTema|reabrirTema|cambiarEstado|gestionarTicket|guardarGestion|submitTicket|removeFechaDetail|confirmDelete)/;
   Object.keys(window).forEach(function(k){
     if(re.test(k)&&typeof window[k]==='function')window[k]=function(){showToast('Tu perfil es de solo lectura');};
   });
@@ -3563,8 +3563,8 @@ var PUN={rows:null,ok:true,sem:null,lista:[],i:0,filtro:'',todos:[],previa:[],ba
 // Solicitante de un ticket (clave = mail) y su nombre corto
 function solKeyPunteo(t){return String(t.email||nombreSolicitante(t)||'').toLowerCase();}
 function solNombrePunteo(k){var u=USERS_LIST.filter(function(x){return String(x.email).toLowerCase()===k;})[0];if(u&&u.name)return primerNombre(u.name);var t=tickets.find(function(x){return solKeyPunteo(x)===k;});return t?primerNombre(nombreSolicitante(t)):k;}
-// Con quién se puntea cada ticket: Paraguay con ST, Argentina y Uruguay con CS; sin país o regional, con su responsable
-function personaPunteo(t){var p=paisTicket(t);return p==='PY'?'ST':(p==='AR'||p==='UY')?'CS':(t.resp||'EG');}
+// Con quién se puntea cada ticket: los propios de EG aparte; Paraguay con ST, Argentina y Uruguay con CS; sin país o regional, con su responsable
+function personaPunteo(t){var p=paisTicket(t);return t.resp==='EG'?'EG':p==='PY'?'ST':(p==='AR'||p==='UY')?'CS':(t.resp||'EG');}
 // Temas de un invitado: los que pidió, los que lo nombran en el título, la espera o el próximo paso, y los marcados a mano (en esta PC)
 var PUN_CON={};try{PUN_CON=JSON.parse(localStorage.getItem('hub_pun_con')||'{}')||{};}catch(e){}
 function conInv(t,k){
@@ -3757,7 +3757,7 @@ function pintarPunteo(){
         +'<div class="field" style="margin:0;flex:1;min-width:200px"><label>Motivo <span style="color:var(--tx3);font-weight:400">(opcional — lo ve el solicitante)</span></label><input id="punteo-dead-mot" placeholder="Ej: esperamos la firma del propietario"></div>'
         +(vecesReprog(t)?'<div style="font-size:11px;color:var(--am-tx);width:100%">Ya se reprogramó '+vecesReprog(t)+(vecesReprog(t)>1?' veces':' vez')+' · fecha original: '+fechaOriginal(t)+'</div>':'')
       +'</div>'):'')
-    +(currentUser.perfil==='Admin'&&!SIMULA&&!VER_COMO?'<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:-4px 0 10px;cursor:pointer"><input type="checkbox" style="width:auto" '+(t.pm?'checked':'')+' data-tid="'+t.id+'" onchange="marcarPMPunteo(this.dataset.tid,this.checked)"> 📊 <b>Llevar a la reunión de management</b> <span style="color:var(--tx3)">(aparece en el Modo reunión)</span></label>':'')
+    +(currentUser.perfil==='Admin'&&!SIMULA&&!VER_COMO?''+(t.estado!=='Resuelto'?'<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:-4px 0 12px">👤 <b>Responsable</b><select id="punteo-resp" class="fsel" style="width:auto" data-tid="'+t.id+'" onchange="cambiarRespPunteo(this.dataset.tid,this.value)">'+(legalUser(t.resp)?'':'<option value="">'+escHtml(t.resp||'sin asignar')+'</option>')+usersInGroup('Legal').map(function(u){return '<option value="'+escHtml(u.ini)+'"'+(u.ini===t.resp?' selected':'')+'>'+escHtml(u.name)+'</option>';}).join('')+'</select><span style="color:var(--tx3)">se guarda al elegir</span></label>':'')+'<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:-4px 0 10px;cursor:pointer"><input type="checkbox" style="width:auto" '+(t.pm?'checked':'')+' data-tid="'+t.id+'" onchange="marcarPMPunteo(this.dataset.tid,this.checked)"> 📊 <b>Llevar a la reunión de management</b> <span style="color:var(--tx3)">(aparece en el Modo reunión)</span></label>':'')
     +(r?'<div style="font-size:12px;margin-bottom:8px;color:'+(PUN_UI[r.res]||{}).col+'">Ya punteado esta semana: '+((PUN_UI[r.res]||{}).icon||'')+' '+escHtml(r.res)+' — podés cambiarlo.</div>':'')
     +(currentUser.perfil==='Lectura'?'<div style="font-size:12px;color:var(--tx3);margin-bottom:8px">👁 Solo lectura: ves el punteo pero no lo modificás.</div><div style="display:none">':'<div style="display:flex;gap:8px;flex-wrap:wrap">')
       +'<button class="btnp" style="flex:1;background:var(--gr-tx);border-color:var(--gr-tx)" onclick="guardarPunteo(\'Avanzó\')">✅ Avanzó</button>'
@@ -3859,6 +3859,15 @@ function descargarFlujo(id,fmt){
     blob=new Blob(['﻿'+html],{type:'application/msword'});a.download=num+' - flujo.doc';
   }
   a.href=URL.createObjectURL(blob);document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1000);
+}
+// Cambio de responsable desde el punteo: se guarda en el momento y queda en el historial del ticket
+async function cambiarRespPunteo(tid,ini){
+  var t=tickets.find(function(x){return x.id===tid;});if(!t||!ini||ini===t.resp||currentUser.perfil!=='Admin'||SIMULA||VER_COMO)return;
+  var linea=selloAhora()+' ↩️ Responsable: '+rpNombre(t.resp)+' → '+rpNombre(ini), f={Responsable:ini,Respuesta:(t.respuestaRaw?t.respuestaRaw+'\n\n':'')+linea};
+  var sel=document.getElementById('punteo-resp');if(sel)sel.disabled=true;
+  try{await updateListItem(LIST_TICKETS,tid,f);t.resp=ini;t.respuestaRaw=f.Respuesta;showToast('👤 Ahora es de '+rpNombre(ini));}
+  catch(e){if(sel)sel.value=t.resp;showToast('No se pudo cambiar el responsable: '+e.message,true);}
+  if(sel)sel.disabled=false;
 }
 function moverPunteo(d){var n=PUN.i+d;if(n<0||n>=PUN.lista.length)return;PUN.i=n;pintarPunteo();}
 async function guardarPunteo(res){
